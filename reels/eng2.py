@@ -327,18 +327,24 @@ def persp(lay, k, yaw):
     kl, kr = k * (1 + yaw), k * (1 - yaw); kt = k * 0.30
     dst = [(W * kl, H * kt), (W * (1 - kr), H * kt), (W * 1.06, H * 1.02), (-W * 0.06, H * 1.02)]
     src = [(0, 0), (W, 0), (W, H), (0, H)]
-    return lay.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, src), Image.BICUBIC)
+    return lay.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, src), Image.BILINEAR)
+def _fwd(k, yaw):
+    kl, kr = k * (1 + yaw), k * (1 - yaw); kt = k * 0.30
+    dst = [(W * kl, H * kt), (W * (1 - kr), H * kt), (W * 1.06, H * 1.02), (-W * 0.06, H * 1.02)]
+    src = [(0, 0), (W, 0), (W, H), (0, H)]
+    a, b, c_, d, e, f, g, h = _coeffs(src, dst)
+    return lambda x, y: ((a * x + b * y + c_) / (g * x + h * y + 1), (d * x + e * y + f) / (g * x + h * y + 1))
 def floor_grid(img, t, k, yaw):
     if k < 0.02: return
     g = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
-    col = c(glow_col(t)) if isinstance(glow_col(t), str) else glow_col(t)
-    col = tuple(int(v) for v in col[:3])
-    a = int(48 * min(1, k / 0.18))
-    for i in range(-10, 21):
-        x = i * W / 10; d.line([(x, H * 2.2), (x, -H)], fill=col + (a,), width=2)
-    for j in range(0, 40):
-        y = j * 80 - (t * 60) % 80; d.line([(-W, y), (2 * W, y)], fill=col + (a,), width=2)
-    g = persp(g, k * 1.15, yaw)
+    col = tuple(int(v) for v in glow_col(t)[:3]); a = int(48 * min(1, k / 0.18))
+    P = _fwd(k * 1.15, yaw)
+    for i in range(-6, 17):
+        x = i * W / 10; d.line([P(x, 0), P(x, H)], fill=col + (a,), width=2)
+    off = (t * 60) % 80
+    for j in range(0, 26):
+        y = j * 80 - off
+        if 0 <= y <= H: d.line([P(-W * 0.6, y), P(W * 1.6, y)], fill=col + (a,), width=2)
     img.alpha_composite(g)
 @lru_cache(maxsize=64)
 def clip_frame(path, idx):
