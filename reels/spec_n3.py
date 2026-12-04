@@ -33,7 +33,7 @@ TD = [(47, 96.5, 96.6, 95.6, 95.8)]
 TD2 = [(49, 95.3, 96.9, 95.2, 96.7), (50, 96.7, 98.0, 96.6, 97.9), (51, 97.9, 98.6, 97.5, 98.4)]
 # pool 1
 E1 = S2 - 1
-EL += [dict(k="step", n="01", sub="EQUAL LOWS", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S1 - 0.95, b=S1 - 0.05), dict(k="step", n="01", sub="EQUAL LOWS", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
 EL += [C(i, o, h, l, c, S1 + j * 0.08, E1) for j, (i, o, h, l, c) in enumerate(A)]
 EL += [dict(k="tabs", items=TABS, keys=[(S1, 0)], a=S1, b=E1),
        dict(k="ring", i=3, p=96.0, col="blue", r=22, a=T(9.0), b=E1), dict(k="ring", i=7, p=96.0, col="blue", r=22, a=T(9.44), b=E1),
@@ -44,7 +44,7 @@ EL += [dict(k="clip", dir=CL + "cubes", a=T(13.3), b=E1, zoom=0.1),
        dict(k="title", sub="TO THE MARKET", parts=[("A PILE OF ", "white"), ("ORDERS", "blue")], size=78, y=1480, a=T(13.35), b=E1)]
 # pool 2
 E2 = S3 - 1
-EL += [dict(k="step", n="02", sub="THE ASIA LOW", col="gold", a=S2 - 0.95, b=S2 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S2 - 0.95, b=S2 - 0.05), dict(k="step", n="02", sub="THE ASIA LOW", col="gold", a=S2 - 0.95, b=S2 - 0.05)]
 EL += [C(i, o, h, l, c, S2 + j * 0.06, E2) for j, (i, o, h, l, c) in enumerate(B)]
 EL += [dict(k="tabs", items=TABS, keys=[(S2, 0), (S2 + 0.3, 1)], a=S2, b=E2),
        dict(k="zone", p1=98.0, p2=100.0, i1=19.5, i2=29.5, col="gold", fill=0.1, a=T(19.1), b=E2),
@@ -58,7 +58,7 @@ EL += [C(i, o, h, l, c, T(25.9) + j * 0.3, E2, g=0.6) for j, (i, o, h, l, c) in 
 EL += [dict(k="stag", text="THEN REVERSE", style="solid", col="green", size=38, x=540, y=1560, a=T(26.0), b=E2)]
 # pool 3 + the key (same chart)
 BE = T(48.3)
-EL += [dict(k="step", n="03", sub="YESTERDAY'S LOW", col="green", a=S3 - 0.95, b=S3 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S3 - 0.95, b=S3 - 0.05), dict(k="step", n="03", sub="YESTERDAY'S LOW", col="green", a=S3 - 0.95, b=S3 - 0.05)]
 EL += [C(i, o, h, l, c, S3 + j * 0.06, BE) for j, (i, o, h, l, c) in enumerate(CYD)]
 EL += [dict(k="tabs", items=TABS, keys=[(S3, 1), (S3 + 0.3, 2)], a=S3, b=BE),
        dict(k="zone", p1=94.8, p2=98.0, i1=39.5, i2=46.5, col="white", fill=0.05, a=S3 + 0.2, b=BE),
@@ -66,7 +66,7 @@ EL += [dict(k="tabs", items=TABS, keys=[(S3, 1), (S3 + 0.3, 2)], a=S3, b=BE),
        dict(k="hl", p=95.0, i1=39.5, i2=53, col="green", alpha=0.9, a=T(28.8), b=BE),
        dict(k="wtag", text="PDL", style="solid", col="green", size=22, i=50.5, p=95.0, dy=-30, a=T(28.85), b=BE),
        dict(k="stag", text="THOUSANDS OF STOPS UNDER IT", style="outline", col="red", size=30, x=540, y=1560, a=T(31.2), b=S4 - 1)]
-EL += [dict(k="step", n="!", sub="THE KEY", col="gold", a=S4 - 0.95, b=S4 - 0.05),
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S4 - 0.95, b=S4 - 0.05), dict(k="step", n="!", sub="THE KEY", col="gold", a=S4 - 0.95, b=S4 - 0.05),
        dict(k="stag", text="NEVER BUY AT THE POOL", style="solid", col="red", size=38, x=540, y=1560, a=T(34.6), b=T(36.4))]
 EL += [C(i, o, h, l, c, T(35.6), BE) for (i, o, h, l, c) in TD]
 EL += [C(48, 95.8, 95.9, 94.5, 95.3, T(37.3), BE, g=0.8),

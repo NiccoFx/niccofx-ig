@@ -31,7 +31,7 @@ for j, (L, nm, col) in enumerate([("L", "LIQUIDITY", "blue"), ("S", "SWEEP", "bl
 # ---- step 01 liquidity ----
 BE = T(48.7)
 S1 = T(9.88)
-EL += [dict(k="step", n="01", sub="FIND THE LIQUIDITY", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S1 - 0.95, b=S1 - 0.05), dict(k="step", n="01", sub="FIND THE LIQUIDITY", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
 EL += [C(i, o, h, l, c, S1 + j * 0.07, BE) for j, (i, o, h, l, c) in enumerate(PRE)]
 EL += [dict(k="hl", p=96.5, i1=3.5, i2=12, col="white", alpha=0.7, a=T(11.9), b=BE),
        dict(k="wtag", text="STOP LOSSES HERE", style="dark", size=22, i=4, p=96.5, dy=36, anchor="c", a=T(12.4), b=T(16.8))]
@@ -48,7 +48,7 @@ EL += [C(10, 97.1, 97.3, 96.0, 96.4, T(21.6), BE, g=0.8),
 # ---- step 02 displacement ----
 S2 = T(26.86)
 DISP = [(11, 96.4, 98.6, 96.3, 98.4), (12, 98.4, 100.6, 98.3, 100.4), (13, 100.4, 101.4, 100.0, 101.2)]
-EL += [dict(k="step", n="02", sub="THE EXPLOSION", col="green", a=S2 - 0.95, b=S2 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S2 - 0.95, b=S2 - 0.05), dict(k="step", n="02", sub="THE EXPLOSION", col="green", a=S2 - 0.95, b=S2 - 0.05)]
 EL += [C(i, o, h, l, c, T(28.8) + j * 0.3, BE, g=0.6) for j, (i, o, h, l, c) in enumerate(DISP)]
 EL += [dict(k="zone", p1=98.6, p2=100.0, i1=11.6, i2=19.5, col="green", fill=0.18, a=T(30.4), b=BE),
        dict(k="wtag", text="FAIR VALUE GAP", style="solid", col="green", size=24, i=16, p=99.3, a=T(30.5), b=T(37.4)),
@@ -60,7 +60,7 @@ EL += [dict(k="zone", p1=98.6, p2=100.0, i1=11.6, i2=19.5, col="green", fill=0.1
 S3 = T(37.5)
 RET = [(14, 101.2, 101.3, 100.2, 100.4), (15, 100.4, 100.5, 99.3, 99.6)]
 RALLY = [(16, 99.6, 101.0, 99.5, 100.8), (17, 100.8, 102.4, 100.6, 102.2), (18, 102.2, 103.8, 102.0, 103.6)]
-EL += [dict(k="step", n="03", sub="THE RETEST", col="gold", a=S3 - 0.95, b=S3 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S3 - 0.95, b=S3 - 0.05), dict(k="step", n="03", sub="THE RETEST", col="gold", a=S3 - 0.95, b=S3 - 0.05)]
 EL += [C(i, o, h, l, c, T(38.9) + j * 0.5, BE) for j, (i, o, h, l, c) in enumerate(RET)]
 EL += [dict(k="ring", i=15, p=99.3, col="gold", r=24, a=T(40.1), b=T(42.4)),
        dict(k="pos", i1=15.5, i2=21, entry=99.6, tp=103.6, sl=95.8, a=T(41.9), b=BE),

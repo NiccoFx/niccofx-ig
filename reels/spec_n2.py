@@ -14,7 +14,7 @@ EL = []
 def C(i, o, h, l, c, a, b, g=0.22): return dict(k="c", i=i, o=o, h=h, l=l, c=c, a=a, b=b, g=g)
 # ---- hook ----
 EL += [dict(k="clip", dir=CL + "crack", a=0.0, b=3.0, zoom=0.1),
-       dict(k="title", sub="FAIR VALUE GAP", parts=[("YOU'RE ENTERING ", "white"), ("TOO EARLY", "red")], size=70, y=1480, a=0.0, b=3.0)]
+       dict(k="title", sub="FAIR VALUE GAP", parts=[("YOU'RE ENTERING ", "white"), ("TOO EARLY", "red")], size=58, y=1480, a=0.0, b=3.0)]
 # early entry demo (screen candles)
 HB = 5.15
 def SC(x, yo, yc, yh, yl, a, w=34, g=0.2): return dict(k="sc", x=x, yo=yo, yc=yc, yh=yh, yl=yl, a=a, b=HB, w=w, g=g)
@@ -36,7 +36,7 @@ DISP = [(11, 96.4, 98.6, 96.3, 98.4), (12, 98.4, 100.6, 98.3, 100.4), (13, 100.4
 TABS = ["SWEEP", "GAP", "50%", "STOP/TP"]
 S1, S2, S3, S4 = T(8.78), T(15.98), T(31.74), T(41.52)
 # step 1
-EL += [dict(k="step", n="01", sub="WAIT FOR THE SWEEP", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S1 - 0.95, b=S1 - 0.05), dict(k="step", n="01", sub="WAIT FOR THE SWEEP", col="blue", a=S1 - 0.95, b=S1 - 0.05)]
 EL += [C(i, o, h, l, c, S1 + j * 0.06, BE) for j, (i, o, h, l, c) in enumerate(PRE)]
 EL += [dict(k="tabs", items=TABS, keys=[(S1, 0)], a=S1, b=S2 - 1),
        dict(k="hl", p=96.5, i1=3.5, i2=12, col="white", alpha=0.6, a=S1 + 0.4, b=BE),
@@ -46,7 +46,7 @@ EL += [dict(k="tabs", items=TABS, keys=[(S1, 0)], a=S1, b=S2 - 1),
        dict(k="wtag", text="SNAPS BACK", style="outline", col="green", size=22, i=10, p=96.6, dx=46, dy=-46, anchor="l", a=T(12.3), b=S2 - 1),
        dict(k="stag", text="NO SWEEP = DON'T LOOK", style="solid", col="red", size=36, x=540, y=1560, a=T(13.6), b=S2 - 1)]
 # step 2
-EL += [dict(k="step", n="02", sub="MARK THE GAP", col="green", a=S2 - 0.95, b=S2 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S2 - 0.95, b=S2 - 0.05), dict(k="step", n="02", sub="MARK THE GAP", col="green", a=S2 - 0.95, b=S2 - 0.05)]
 EL += [C(i, o, h, l, c, T(18.9) + j * 0.3, BE, g=0.6) for j, (i, o, h, l, c) in enumerate(DISP)]
 EL += [dict(k="tabs", items=TABS, keys=[(S2, 0), (S2 + 0.3, 1)], a=S2, b=S3 - 1)]
 for j, (i, t0, p) in enumerate([(11, 20.9, 98.6), (12, 21.2, 100.6), (13, 21.5, 101.4)]):
@@ -59,7 +59,7 @@ EL += [dict(k="zone", p1=98.6, p2=100.0, i1=11.6, i2=19.5, col="green", fill=0.1
 EL += [dict(k="clip", dir=CL + "canyon", a=T(29.9), b=T(31.7), zoom=0.12),
        dict(k="title", sub="", parts=[("PRICE DIGS ", "white"), ("DEEPER", "blue")], size=80, y=1480, a=T(30.0), b=T(31.7))]
 # step 3
-EL += [dict(k="step", n="03", sub="THE 50% LINE", col="blue", a=S3 - 0.95, b=S3 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S3 - 0.95, b=S3 - 0.05), dict(k="step", n="03", sub="THE 50% LINE", col="blue", a=S3 - 0.95, b=S3 - 0.05)]
 EL += [dict(k="tabs", items=TABS, keys=[(S3, 1), (S3 + 0.3, 2)], a=S3, b=S4 - 1),
        dict(k="hl", p=99.3, i1=11.6, i2=19.5, col="blue", alpha=1.0, a=T(33.0), b=BE),
        dict(k="wtag", text="50% · CE", style="solid", col="blue", size=26, i=19.5, p=99.3, dx=12, anchor="l", a=T(33.1), b=BE),
@@ -71,7 +71,7 @@ EL += [C(15, 100.4, 100.5, 99.3, 99.6, T(37.2), BE, g=0.6),
        dict(k="stag", text="NEVER COMES BACK? DON'T CHASE", style="outline", col="gold", size=30, x=540, y=1560, a=T(38.6), b=S4 - 1)]
 # step 4
 RALLY = [(16, 99.6, 101.2, 99.5, 101.0), (17, 101.0, 102.6, 100.8, 102.4), (18, 102.4, 103.8, 102.2, 103.6)]
-EL += [dict(k="step", n="04", sub="STOP & TARGET", col="green", a=S4 - 0.95, b=S4 - 0.05)]
+EL += [dict(k="sbox", x1=-20, y1=-20, x2=1100, y2=1940, col="dark", fill=0.9, a=S4 - 0.95, b=S4 - 0.05), dict(k="step", n="04", sub="STOP & TARGET", col="green", a=S4 - 0.95, b=S4 - 0.05)]
 EL += [dict(k="tabs", items=TABS, keys=[(S4, 2), (S4 + 0.3, 3)], a=S4, b=BE),
        dict(k="pos", i1=15.5, i2=21, entry=99.3, tp=103.6, sl=95.8, a=T(42.4), b=BE),
        dict(k="wtag", text="SL · BELOW SWEEP", style="solid", col="red", size=20, i=21, p=95.8, dx=12, anchor="l", a=T(42.5), b=BE),
