@@ -1,0 +1,307 @@
+"""NiccoFX reel engine v6 "blueprint" style: pure black, world-space chart camera, timeframe tabs,
+outlined tags, liquidity rings, step cards, position box, checklist recap, PDF CTA.
+Usage: SPEC=<module> python3 eng2.py out.mp4 [--preview t1,t2,...]"""
+import math, sys, os, subprocess, importlib
+import numpy as np
+from PIL import Image, ImageDraw, ImageFont, ImageFilter
+
+W, H, FPS = 1080, 1920, 30
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+S = importlib.import_module(os.environ.get("SPEC", "spec"))
+
+GREEN = (38, 232, 112); RED = (232, 44, 84); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
+WHITE = (245, 246, 248); GRAY = (140, 146, 158); DARK = (28, 31, 38); ORANGE = (249, 146, 32)
+COL = dict(green=GREEN, red=RED, gold=GOLD, blue=BLUE, white=WHITE, gray=GRAY, orange=ORANGE, dark=DARK)
+def c(x): return COL[x] if isinstance(x, str) else tuple(x)
+
+_fc = {}
+def F(name, size, var=None):
+    k = (name, size, var)
+    if k not in _fc:
+        f = ImageFont.truetype(f"{HERE}/fonts/{name}.ttf", int(size))
+        if var:
+            try: f.set_variation_by_name(var)
+            except Exception: pass
+        _fc[k] = f
+    return _fc[k]
+def MB(s, v="ExtraBold"): return F("Montserrat", s, v)
+
+def cl(x): return max(0.0, min(1.0, x))
+def ease(x): x = cl(x); return 1 - (1 - x) ** 3
+def inout(x): x = cl(x); return x * x * (3 - 2 * x)
+def back(x):
+    x = cl(x); s = 1.7; x -= 1
+    return x * x * ((s + 1) * x + s) + 1
+def win(t, a, b, fi=0.18, fo=0.18):
+    if t < a or t > b: return 0.0
+    return min(cl((t - a) / fi) if fi > 0 else 1, cl((b - t) / fo) if fo > 0 else 1)
+
+CY = getattr(S, "CY", 1000)
+
+# ---------- camera (world space) ----------
+def cam(t):
+    """S.CAM = [(t0, ci, cp, sx, sy, dur)] -> eased interpolation. returns ci, cp, sx, sy, dx, dy, whip"""
+    keys = S.CAM; ci, cp, sx, sy = keys[0][1:5]
+    for (t0, i1, p1, x1, y1, dur) in keys[1:]:
+        if t >= t0:
+            k = inout((t - t0) / max(dur, 0.01))
+            ci += (i1 - ci) * k; cp += (p1 - cp) * k
+            sx = sx * (x1 / sx) ** k; sy = sy * (y1 / sy) ** k
+    dx = dy = 0.0; wk = 0.0
+    for ts, amp in getattr(S, "SHAKE", []):
+        if ts <= t <= ts + 0.45:
+            e = math.exp(-(t - ts) * 9); dx += amp * e * math.sin((t - ts) * 70); dy += amp * 0.7 * e * math.cos((t - ts) * 55)
+    for tw in getattr(S, "WHIP", []):
+        d = 0.14
+        if tw - d <= t < tw: k = ease((t - tw + d) / d); dx -= k * W * 0.5; wk = max(wk, k)
+        elif tw <= t < tw + d: k = 1 - ease((t - tw) / d); dx += k * W * 0.5; wk = max(wk, k)
+    return ci, cp, sx, sy, dx, dy, wk
+
+class V:
+    def __init__(s, t):
+        s.ci, s.cp, s.sx, s.sy, s.dx, s.dy, s.wk = cam(t)
+    def X(s, i): return W / 2 + (i - s.ci) * s.sx + s.dx
+    def Y(s, p): return CY - (p - s.cp) * s.sy + s.dy
+
+# ---------- background ----------
+yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+GLOWMAP = np.exp(-(((xx - W / 2) / 520) ** 2 + ((yy - CY) / 620) ** 2))[..., None]
+_bgc = {}
+def glow_col(t):
+    seq = getattr(S, "GLOW", [(0, "gold")]); cur = c(seq[0][1])
+    for i, (t0, col) in enumerate(seq):
+        if t >= t0:
+            prev = c(seq[i - 1][1]) if i else c(col); k = ease((t - t0) / 0.6)
+            cur = tuple(prev[j] + (c(col)[j] - prev[j]) * k for j in range(3))
+    return cur
+def background(t):
+    col = tuple(int(v) for v in glow_col(t)); key = tuple(v // 4 for v in col)
+    if key not in _bgc:
+        arr = np.array([3, 3, 5], np.float32) + GLOWMAP * np.array(col, np.float32) * 0.075
+        _bgc[key] = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8), "RGB").convert("RGBA")
+        if len(_bgc) > 300: _bgc.clear()
+    return _bgc[key].copy()
+
+# ---------- primitives ----------
+def dashed(d, x1, y1, x2, y2, col, w=3, dash=14, gap=10):
+    L = math.hypot(x2 - x1, y2 - y1)
+    if L < 1: return
+    n = int(L / (dash + gap)) + 1
+    for q in range(n):
+        a0 = q * (dash + gap) / L; a1 = min(1, a0 + dash / L)
+        if a0 >= 1: break
+        d.line([x1 + (x2 - x1) * a0, y1 + (y2 - y1) * a0, x1 + (x2 - x1) * a1, y1 + (y2 - y1) * a1], fill=col, width=w)
+
+_tc = {}
+def tag_tile(text, style="outline", col="gold", size=26):
+    """outline: dark fill + coloured border/text; solid: coloured fill; dark: grey chip"""
+    key = (text, style, str(col), size)
+    if key in _tc: return _tc[key]
+    cc = c(col); f = MB(size, "ExtraBold"); chk = text.startswith("✓")
+    if chk: text = text[1:].strip()
+    tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1))); tw = tmp.textlength(text, font=f) + (size * 1.1 if chk else 0)
+    px, py = int(size * 0.75), int(size * 0.42); w, h = int(tw + 2 * px), int(size + 2 * py)
+    im = Image.new("RGBA", (w + 40, h + 40), (0, 0, 0, 0)); d = ImageDraw.Draw(im)
+    box = [20, 20, 20 + w, 20 + h]; r = h // 2 if style != "dark" else 10
+    if style == "solid":
+        d.rounded_rectangle(box, radius=r, fill=cc + (255,)); fg = (10, 10, 12) if sum(cc) > 450 else WHITE
+    elif style == "dark":
+        d.rounded_rectangle(box, radius=r, fill=(26, 29, 36, 245)); fg = (215, 219, 226)
+    else:
+        d.rounded_rectangle(box, radius=r, fill=(8, 9, 12, 235), outline=cc + (255,), width=max(2, size // 9)); fg = cc
+    tx = 20 + w / 2 + (size * 0.55 if chk else 0)
+    d.text((tx, 20 + h / 2 + 1), text, font=f, fill=fg + (255,), anchor="mm")
+    if chk:
+        cx0 = tx - (tw - size * 1.1) / 2 - size * 0.95; cy0 = 20 + h / 2; q = size * 0.32
+        d.line([cx0, cy0, cx0 + q * 0.8, cy0 + q * 0.8, cx0 + q * 2.1, cy0 - q * 0.9], fill=fg + (255,), width=max(3, size // 7), joint="curve")
+    if style != "dark":
+        g = Image.new("RGBA", im.size, (0, 0, 0, 0)); gd = ImageDraw.Draw(g)
+        gd.rounded_rectangle(box, radius=r, outline=cc + (140,), width=6); g = g.filter(ImageFilter.GaussianBlur(9))
+        g.alpha_composite(im); im = g
+    _tc[key] = im
+    return im
+
+def paste(img, tile, cx, cy, scale=1.0, alpha=1.0, anchor="c"):
+    if alpha <= 0.01 or scale <= 0.01: return
+    t = tile
+    if abs(scale - 1) > 0.01:
+        t = tile.resize((max(1, int(tile.width * scale)), max(1, int(tile.height * scale))), Image.BILINEAR)
+    if alpha < 0.999:
+        a = np.array(t); a[..., 3] = (a[..., 3] * alpha).astype(np.uint8); t = Image.fromarray(a)
+    x = cx - t.width / 2 if anchor == "c" else (cx - 20 * scale if anchor == "l" else cx - t.width + 20 * scale)
+    img.alpha_composite(t, (int(x), int(cy - t.height / 2)))
+
+def pop(t, a): return 0.55 + 0.45 * back((t - a) / 0.32)
+
+# ---------- world layer ----------
+def draw_world(t, v):
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    els = [e for e in S.EL if e["k"] in ("c", "hl", "zone", "ring", "warrow", "pos") and win(t, e["a"], e.get("b", 1e9)) > 0]
+    els.sort(key=lambda e: {"zone": 0, "pos": 0, "hl": 1, "warrow": 2, "c": 3, "ring": 4}[e["k"]])
+    for e in els:
+        A = win(t, e["a"], e.get("b", 1e9)); al = int(255 * A * e.get("op", 1)); k = e["k"]
+        if k == "c":
+            g = ease((t - e["a"]) / e.get("g", 0.22)); o, h, l, cc = e["o"], e["h"], e["l"], e["c"]
+            col = c(e.get("col", "green" if cc >= o else "red"))
+            cur = o + (cc - o) * g; hi = max(o, cur) + (h - max(o, cc)) * g; lo = min(o, cur) - (min(o, cc) - l) * g
+            x = v.X(e["i"]); bw = max(4, v.sx * e.get("bw", 0.62)); ww = max(2, min(6, bw * 0.12))
+            d.line([x, v.Y(hi), x, v.Y(lo)], fill=col + (al,), width=int(ww))
+            y1, y2 = sorted([v.Y(o), v.Y(cur)])
+            d.rectangle([x - bw / 2, y1, x + bw / 2, max(y2, y1 + 3)], fill=col + (al,))
+        elif k == "hl":
+            g = ease((t - e["a"]) / 0.45); x1 = v.X(e["i1"]); x2 = x1 + (v.X(e["i2"]) - x1) * g; y = v.Y(e["p"])
+            col = c(e.get("col", "white")); aa = int(al * e.get("alpha", 0.55))
+            if e.get("dash", True): dashed(d, x1, y, x2, y, col + (aa,), w=3)
+            else: d.line([x1, y, x2, y], fill=col + (aa,), width=3)
+        elif k == "zone":
+            col = c(e["col"]); y1, y2 = sorted([v.Y(e["p1"]), v.Y(e["p2"])]); x1, x2 = v.X(e["i1"]), v.X(e["i2"])
+            g = ease((t - e["a"]) / 0.4); x2 = x1 + (x2 - x1) * g
+            d.rectangle([x1, y1, x2, y2], fill=col + (int(al * e.get("fill", 0.16)),), outline=col + (int(al * 0.85),), width=3)
+        elif k == "pos":
+            x1, x2 = v.X(e["i1"]), v.X(e["i2"]); ye, yt, ys = v.Y(e["entry"]), v.Y(e["tp"]), v.Y(e["sl"])
+            g = ease((t - e["a"]) / 0.5); yt2 = ye + (yt - ye) * g
+            d.rectangle([x1, min(ye, yt2), x2, max(ye, yt2)], fill=GREEN + (int(al * 0.2),), outline=GREEN + (int(al * 0.8),), width=3)
+            d.rectangle([x1, min(ye, ys), x2, max(ye, ys)], fill=RED + (int(al * 0.2),), outline=RED + (int(al * 0.8),), width=3)
+            d.line([x1, ye, x2, ye], fill=WHITE + (al,), width=3)
+        elif k == "ring":
+            x, y = v.X(e["i"]), v.Y(e["p"]); col = c(e.get("col", "gold")); r = e.get("r", 30) * (0.5 + 0.5 * back((t - e["a"]) / 0.35))
+            d.ellipse([x - r * 2.1, y - r * 2.1, x + r * 2.1, y + r * 2.1], outline=col + (int(al * 0.18),), width=2)
+            d.ellipse([x - r, y - r, x + r, y + r], outline=col + (al,), width=5)
+        elif k == "warrow":
+            g = ease((t - e["a"]) / 0.6); x1, y1 = v.X(e["i1"]), v.Y(e["p1"]); x2, y2 = v.X(e["i2"]), v.Y(e["p2"])
+            xe, ye = x1 + (x2 - x1) * g, y1 + (y2 - y1) * g; col = c(e.get("col", "green")) + (al,)
+            dashed(d, x1, y1, xe, ye, col, w=4); ang = math.atan2(ye - y1, xe - x1)
+            for s in (-1, 1): d.line([xe, ye, xe - 26 * math.cos(ang + s * 0.5), ye - 26 * math.sin(ang + s * 0.5)], fill=col, width=4)
+    small = lay.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.BILINEAR)
+    a = np.array(small); a[..., 3] = np.clip(a[..., 3].astype(np.float32) * 0.8, 0, 255).astype(np.uint8)
+    out = Image.fromarray(a); out.alpha_composite(lay)
+    # world-anchored tags
+    for e in S.EL:
+        if e["k"] != "wtag": continue
+        A = win(t, e["a"], e.get("b", 1e9))
+        if A <= 0: continue
+        tl = tag_tile(e["text"], e.get("style", "outline"), e.get("col", "gold"), e.get("size", 26))
+        x = v.X(e["i"]) + e.get("dx", 0); y = v.Y(e["p"]) + e.get("dy", 0)
+        paste(out, tl, x, y, pop(t, e["a"]), A, e.get("anchor", "c"))
+    return out
+
+# ---------- screen layer ----------
+_logo = {}
+def logo(size):
+    if size not in _logo:
+        im = Image.open(f"{HERE}/logo_tile.png").convert("RGBA"); im.thumbnail((size, size), Image.LANCZOS); _logo[size] = im
+    return _logo[size]
+
+def draw_tabs(img, t, e, A):
+    d = ImageDraw.Draw(img); items = e["items"]; f = MB(24, "Bold"); iw = 104; h = 54; w = iw * len(items) + 12
+    x0 = W / 2 - w / 2; y0 = e.get("y", 236) - h / 2
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=h // 2, fill=(18, 20, 26, int(240 * A)), outline=(44, 48, 58, int(255 * A)), width=2)
+    act = 0; ta = -10
+    for (t0, idx) in e["keys"]:
+        if t >= t0: prev, act, ta = act, idx, t0
+    k = ease((t - ta) / 0.35) if ta > 0 else 1
+    prev_i = [i for (t0, i) in e["keys"] if t0 < ta][-1] if any(t0 < ta for (t0, i) in e["keys"]) else act
+    px = x0 + 6 + (prev_i + (act - prev_i) * k) * iw
+    d.rounded_rectangle([px, y0 + 6, px + iw, y0 + h - 6], radius=(h - 12) // 2, fill=BLUE + (int(255 * A),))
+    for j, it in enumerate(items):
+        col = WHITE if j == act and k > 0.5 else (130, 136, 148)
+        d.text((x0 + 6 + j * iw + iw / 2, y0 + h / 2 + 1), it, font=f, fill=col + (int(255 * A),), anchor="mm")
+
+def text_tile(parts, size, var="Black", gap=0):
+    f = MB(size, var); tmp = ImageDraw.Draw(Image.new("RGBA", (1, 1)))
+    ws = [tmp.textlength(p, font=f) for p, _ in parts]; tw = sum(ws)
+    im = Image.new("RGBA", (int(tw + 60), int(size * 1.5 + 40)), (0, 0, 0, 0)); d = ImageDraw.Draw(im); x = 30
+    for (p, col), w in zip(parts, ws):
+        d.text((x, im.height / 2), p, font=f, fill=c(col) + (255,), anchor="lm"); x += w
+    return im
+
+def spaced(d, x, y, text, f, fill, sp, anchor="mm"):
+    ws = [d.textlength(ch, font=f) for ch in text]; tw = sum(ws) + sp * (len(text) - 1)
+    cx = x - tw / 2
+    for ch, w in zip(text, ws):
+        d.text((cx, y), ch, font=f, fill=fill, anchor="lm"); cx += w + sp
+
+def draw_screen(img, t):
+    d = ImageDraw.Draw(img)
+    for e in S.EL:
+        k = e["k"]
+        if k in ("c", "hl", "zone", "ring", "warrow", "pos", "wtag"): continue
+        A = win(t, e["a"], e.get("b", 1e9))
+        if A <= 0: continue
+        if k == "tabs": draw_tabs(img, t, e, A)
+        elif k == "stag":
+            paste(img, tag_tile(e["text"], e.get("style", "outline"), e.get("col", "gold"), e.get("size", 28)), e["x"], e["y"], pop(t, e["a"]), A, e.get("anchor", "c"))
+        elif k == "title":
+            y = e.get("y", 560); sl = 30 * (1 - ease((t - e["a"]) / 0.4))
+            if e.get("sub"): spaced(d, W / 2, y - 62 + sl, e["sub"], MB(28, "Bold"), (190, 196, 208, int(255 * A)), 2)
+            paste(img, text_tile(e["parts"], e.get("size", 78)), W / 2, y + sl, 1.0, A)
+        elif k == "step":
+            y = e.get("y", 820); col = c(e.get("col", "blue")); s = 0.85 + 0.15 * ease((t - e["a"]) / 0.4)
+            num = Image.new("RGBA", (700, 420), (0, 0, 0, 0)); nd = ImageDraw.Draw(num)
+            nd.text((350, 210), e["n"], font=MB(300, "Black"), fill=(0, 0, 0, 0), anchor="mm", stroke_width=6, stroke_fill=col + (255,))
+            g = num.filter(ImageFilter.GaussianBlur(14)); g.alpha_composite(num)
+            paste(img, g, W / 2, y, s, A)
+            d.text((W / 2, y + 230), e.get("label", "STEP " + e["n"]), font=MB(44, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
+            d.text((W / 2, y + 290), e["sub"], font=MB(30, "ExtraBold"), fill=col + (int(255 * A),), anchor="mm")
+        elif k == "check":
+            y0 = e.get("y", 760)
+            for j, (tf, tcol, ttl, sub, ta) in enumerate(e["items"]):
+                aj = A * cl((t - ta) / 0.3)
+                if aj <= 0: continue
+                yy_ = y0 + j * 190; act = t >= ta and (j == len(e["items"]) - 1 or t < e["items"][j + 1][4])
+                bx = [110, yy_, 970, yy_ + 160]
+                d.rounded_rectangle(bx, radius=22, fill=(14, 16, 21, int(250 * aj)), outline=(GOLD if act else (50, 54, 64)) + (int(255 * aj),), width=4 if act else 2)
+                d.rounded_rectangle([150, yy_ + 52, 250, yy_ + 108], radius=12, fill=c(tcol) + (int(255 * aj),))
+                d.text((200, yy_ + 81), tf, font=MB(28, "Black"), fill=(12, 12, 14, int(255 * aj)), anchor="mm")
+                d.text((290, yy_ + 62), ttl, font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * aj),), anchor="lm")
+                d.text((290, yy_ + 108), sub, font=F("Inter", 25, "Medium"), fill=(150, 156, 168, int(255 * aj)), anchor="lm")
+        elif k == "cta":
+            sl = 30 * (1 - ease((t - e["a"]) / 0.4)); y = 640 + sl
+            spaced(d, W / 2, y, e.get("top", "FREE GOLD PLAYBOOK"), MB(48, "ExtraBold"), WHITE + (int(255 * A),), 10)
+            d.line([200, y + 52, 880, y + 52], fill=GOLD + (int(255 * A),), width=4)
+            big = text_tile([(e.get("big", "PDF"), "gold")], 210, "Black")
+            g = big.filter(ImageFilter.GaussianBlur(18)); g.alpha_composite(big); paste(img, g, W / 2, y + 200, 1.0, A)
+            d.text((W / 2, y + 360), e.get("line", 'COMMENT "SMA"'), font=MB(40, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
+            pr = cl((t - e["a"]) / e.get("dur", 2.4)); cx, cy, r = W / 2, y + 520, 78
+            d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=(40, 44, 54, int(255 * A)), width=10)
+            if pr > 0: d.arc([cx - r, cy - r, cx + r, cy + r], -90, -90 + 360 * pr, fill=GOLD + (int(255 * A),), width=10)
+            d.text((cx, cy), f"{int(pr * e.get('pct', 100))}%", font=MB(40, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
+        elif k == "end":
+            s = 0.8 + 0.2 * back((t - e["a"]) / 0.4); L = logo(260)
+            paste(img, L, W / 2, 780, s, A)
+            d.text((W / 2, 990), "NiccoFX", font=MB(92, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
+            d.text((W / 2, 1075), "@niccofx  ·  Gold, made simple", font=MB(32, "Bold"), fill=(180, 186, 198, int(255 * A)), anchor="mm")
+            fol = t >= e.get("tf", e["a"] + 1.2)
+            bx = [W / 2 - 150, 1140, W / 2 + 150, 1210]
+            d.rounded_rectangle(bx, radius=35, fill=((40, 44, 54) if fol else BLUE) + (int(255 * A),))
+            d.text((W / 2, 1175), "FOLLOWING" if fol else "FOLLOW", font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
+
+def frame(t):
+    img = background(t); v = V(t)
+    lay = draw_world(t, v)
+    if v.wk > 0.05:
+        f = max(2, int(2 + 24 * v.wk)); lay = lay.resize((W // f, H), Image.BILINEAR).resize((W, H), Image.BILINEAR)
+    img.alpha_composite(lay)
+    draw_screen(img, t)
+    d = ImageDraw.Draw(img)
+    d.text((W / 2, 118), getattr(S, "BRAND", "NiccoFX"), font=MB(28, "Bold"), fill=(120, 126, 138, 255), anchor="mm")
+    foot = getattr(S, "FOOT", "Education only · Not financial advice")
+    if foot: d.text((W / 2, 1850), foot, font=F("Inter", 22, "Medium"), fill=(80, 86, 98, 255), anchor="mm")
+    return img.convert("RGB")
+
+def _r(k): return frame(k / FPS).tobytes()
+
+if __name__ == "__main__":
+    out = sys.argv[1]
+    if "--preview" in sys.argv:
+        ts = [float(x) for x in sys.argv[sys.argv.index("--preview") + 1].split(",")]
+        for i, t in enumerate(ts): frame(t).save(f"pv_{i}.png")
+        sys.exit()
+    n = int(S.DUR * FPS)
+    p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
+                          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", out], stdin=subprocess.PIPE)
+    from multiprocessing import Pool
+    with Pool(os.cpu_count()) as pool:
+        for b in pool.imap(_r, range(n), chunksize=8): p.stdin.write(b)
+    p.stdin.close(); p.wait(); print("done", out, S.DUR)
