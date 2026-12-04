@@ -249,7 +249,8 @@ def draw_screen(img, t):
         if k in ("c", "hl", "zone", "ring", "warrow", "pos", "wtag", "sbox", "sline", "sring"): continue
         A = win(t, e["a"], e.get("b", 1e9))
         if A <= 0: continue
-        if k == "tabs": draw_tabs(img, t, e, A)
+        if k == "clip": draw_clip(img, t, e, A)
+        elif k == "tabs": draw_tabs(img, t, e, A)
         elif k == "sc":
             g = ease((t - e["a"]) / e.get("g", 0.2)); yo, yh, yl, yc = e["yo"], e["yh"], e["yl"], e["yc"]
             col = c(e.get("col", "green" if yc <= yo else "red")); al = int(255 * A)
@@ -304,9 +305,66 @@ def draw_screen(img, t):
             d.rounded_rectangle(bx, radius=35, fill=((40, 44, 54) if fol else BLUE) + (int(255 * A),))
             d.text((W / 2, 1175), "FOLLOWING" if fol else "FOLLOW", font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
 
+
+# ---- 3D helpers ----
+import numpy as _np
+from functools import lru_cache
+def _coeffs(dst, src):
+    m = []
+    for (x, y), (X, Y) in zip(dst, src):
+        m.append([x, y, 1, 0, 0, 0, -X * x, -X * y]); m.append([0, 0, 0, x, y, 1, -Y * x, -Y * y])
+    A = _np.array(m, dtype=float); B = _np.array([p for q in src for p in q], dtype=float)
+    return _np.linalg.solve(A, B).tolist()
+def tilt_at(t):
+    K = getattr(S, "TILT", None)
+    if not K: return 0.0, 0.0
+    if t <= K[0][0]: return K[0][1], K[0][2]
+    for (t0, k0, y0), (t1, k1, y1) in zip(K, K[1:]):
+        if t < t1:
+            g = inout((t - t0) / max(1e-6, t1 - t0)); return k0 + (k1 - k0) * g, y0 + (y1 - y0) * g
+    return K[-1][1], K[-1][2]
+def persp(lay, k, yaw):
+    kl, kr = k * (1 + yaw), k * (1 - yaw); kt = k * 0.30
+    dst = [(W * kl, H * kt), (W * (1 - kr), H * kt), (W * 1.06, H * 1.02), (-W * 0.06, H * 1.02)]
+    src = [(0, 0), (W, 0), (W, H), (0, H)]
+    return lay.transform((W, H), Image.PERSPECTIVE, _coeffs(dst, src), Image.BICUBIC)
+def floor_grid(img, t, k, yaw):
+    if k < 0.02: return
+    g = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(g)
+    col = c(glow_col(t)) if isinstance(glow_col(t), str) else glow_col(t)
+    col = tuple(int(v) for v in col[:3])
+    a = int(48 * min(1, k / 0.18))
+    for i in range(-10, 21):
+        x = i * W / 10; d.line([(x, H * 2.2), (x, -H)], fill=col + (a,), width=2)
+    for j in range(0, 40):
+        y = j * 80 - (t * 60) % 80; d.line([(-W, y), (2 * W, y)], fill=col + (a,), width=2)
+    g = persp(g, k * 1.15, yaw)
+    img.alpha_composite(g)
+@lru_cache(maxsize=64)
+def clip_frame(path, idx):
+    import glob
+    fs = sorted(glob.glob(path + "/f_*.jpg")); idx = max(0, min(len(fs) - 1, idx))
+    if not fs: return Image.new("RGB", (W, H), (20, 40, 80))
+    im = Image.open(fs[idx]).convert("RGB"); s = max(W / im.width, H / im.height)
+    return im.resize((int(im.width * s) + 1, int(im.height * s) + 1), Image.BICUBIC)
+def draw_clip(img, t, e, A):
+    im = clip_frame(e["dir"], int((t - e["a"]) * FPS * e.get("speed", 1.0)))
+    z = 1.0 + e.get("zoom", 0.06) * cl((t - e["a"]) / max(0.1, e.get("b", t + 1) - e["a"]))
+    w, h = int(im.width * z), int(im.height * z); im2 = im.resize((w, h), Image.BILINEAR)
+    x0, y0 = (w - W) // 2, (h - H) // 2; im2 = im2.crop((x0, y0, x0 + W, y0 + H)).convert("RGBA")
+    # vignette for text legibility
+    v = Image.new("RGBA", (W, H), (0, 0, 0, 0)); vd = ImageDraw.Draw(v)
+    for i in range(38): vd.rectangle([0, H - 620 + i * 16, W, H], fill=(0, 0, 0, 6))
+    im2.alpha_composite(v)
+    if A < 1: im2.putalpha(Image.eval(im2.getchannel("A"), lambda p: int(p * A)))
+    img.alpha_composite(im2)
+
 def frame(t):
     img = background(t); v = V(t)
     lay = draw_world(t, v)
+    tk, ty = tilt_at(t)
+    if tk > 0.002:
+        floor_grid(img, t, tk, ty); lay = persp(lay, tk, ty)
     if v.wk > 0.05:
         f = max(2, int(2 + 24 * v.wk)); lay = lay.resize((W // f, H), Image.BILINEAR).resize((W, H), Image.BILINEAR)
     img.alpha_composite(lay)
