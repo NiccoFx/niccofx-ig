@@ -5,10 +5,10 @@ import math, sys, os, subprocess, importlib
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont, ImageFilter
 
-W, H, FPS = 1080, 1920, 30
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 S = importlib.import_module(os.environ.get("SPEC", "spec"))
+W, H, FPS = getattr(S, "W", 1080), getattr(S, "H", 1920), 30
 
 GREEN = (38, 232, 112); RED = (232, 44, 84); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
 WHITE = (245, 246, 248); GRAY = (140, 146, 158); DARK = (28, 31, 38); ORANGE = (249, 146, 32)
@@ -195,7 +195,7 @@ def logo(size):
 
 def draw_tabs(img, t, e, A):
     d = ImageDraw.Draw(img); items = e["items"]; f = MB(24, "Bold"); iw = max(104, max(d.textlength(it, font=f) for it in items) + 48); h = 54; w = iw * len(items) + 12
-    x0 = W / 2 - w / 2; y0 = e.get("y", 236) - h / 2
+    x0 = e.get("x", W / 2) - w / 2; y0 = e.get("y", 236) - h / 2
     d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=h // 2, fill=(18, 20, 26, int(240 * A)), outline=(44, 48, 58, int(255 * A)), width=2)
     act = 0; ta = -10
     for (t0, idx) in e["keys"]:
@@ -278,16 +278,16 @@ def draw_screen(img, t):
                 aj = A * cl((t - ta) / 0.3)
                 if aj <= 0: continue
                 yy_ = y0 + j * 190; act = t >= ta and (j == len(e["items"]) - 1 or t < e["items"][j + 1][4])
-                bx = [110, yy_, 970, yy_ + 160]
+                ox = W / 2 - 540; bx = [ox + 110, yy_, ox + 970, yy_ + 160]
                 d.rounded_rectangle(bx, radius=22, fill=(14, 16, 21, int(250 * aj)), outline=(GOLD if act else (50, 54, 64)) + (int(255 * aj),), width=4 if act else 2)
-                d.rounded_rectangle([150, yy_ + 52, 250, yy_ + 108], radius=12, fill=c(tcol) + (int(255 * aj),))
-                d.text((200, yy_ + 81), tf, font=MB(28, "Black"), fill=(12, 12, 14, int(255 * aj)), anchor="mm")
-                d.text((290, yy_ + 62), ttl, font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * aj),), anchor="lm")
-                d.text((290, yy_ + 108), sub, font=F("Inter", 25, "Medium"), fill=(150, 156, 168, int(255 * aj)), anchor="lm")
+                d.rounded_rectangle([ox + 150, yy_ + 52, ox + 250, yy_ + 108], radius=12, fill=c(tcol) + (int(255 * aj),))
+                d.text((ox + 200, yy_ + 81), tf, font=MB(28, "Black"), fill=(12, 12, 14, int(255 * aj)), anchor="mm")
+                d.text((ox + 290, yy_ + 62), ttl, font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * aj),), anchor="lm")
+                d.text((ox + 290, yy_ + 108), sub, font=F("Inter", 25, "Medium"), fill=(150, 156, 168, int(255 * aj)), anchor="lm")
         elif k == "cta":
-            sl = 30 * (1 - ease((t - e["a"]) / 0.4)); y = 640 + sl
+            sl = 30 * (1 - ease((t - e["a"]) / 0.4)); y = e.get("y", 640) + sl
             spaced(d, W / 2, y, e.get("top", "FREE GOLD PLAYBOOK"), MB(48, "ExtraBold"), WHITE + (int(255 * A),), 10)
-            d.line([200, y + 52, 880, y + 52], fill=GOLD + (int(255 * A),), width=4)
+            d.line([W / 2 - 340, y + 52, W / 2 + 340, y + 52], fill=GOLD + (int(255 * A),), width=4)
             big = text_tile([(e.get("big", "PDF"), "gold")], 210, "Black")
             g = big.filter(ImageFilter.GaussianBlur(18)); g.alpha_composite(big); paste(img, g, W / 2, y + 200, 1.0, A)
             d.text((W / 2, y + 360), e.get("line", 'COMMENT "SMA"'), font=MB(40, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
@@ -296,14 +296,14 @@ def draw_screen(img, t):
             if pr > 0: d.arc([cx - r, cy - r, cx + r, cy + r], -90, -90 + 360 * pr, fill=GOLD + (int(255 * A),), width=10)
             d.text((cx, cy), f"{int(pr * e.get('pct', 100))}%", font=MB(40, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
         elif k == "end":
-            s = 0.8 + 0.2 * back((t - e["a"]) / 0.4); L = logo(260)
-            paste(img, L, W / 2, 780, s, A)
-            d.text((W / 2, 990), "NiccoFX", font=MB(92, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
-            d.text((W / 2, 1075), "@niccofx  ·  Gold, made simple", font=MB(32, "Bold"), fill=(180, 186, 198, int(255 * A)), anchor="mm")
+            s = 0.8 + 0.2 * back((t - e["a"]) / 0.4); L = logo(260); oy = e.get("y", 780) - 780
+            paste(img, L, W / 2, 780 + oy, s, A)
+            d.text((W / 2, 990 + oy), "NiccoFX", font=MB(92, "Black"), fill=WHITE + (int(255 * A),), anchor="mm")
+            d.text((W / 2, 1075 + oy), "@niccofx  ·  Gold, made simple", font=MB(32, "Bold"), fill=(180, 186, 198, int(255 * A)), anchor="mm")
             fol = t >= e.get("tf", e["a"] + 1.2)
-            bx = [W / 2 - 150, 1140, W / 2 + 150, 1210]
+            bx = [W / 2 - 150, 1140 + oy, W / 2 + 150, 1210 + oy]
             d.rounded_rectangle(bx, radius=35, fill=((40, 44, 54) if fol else BLUE) + (int(255 * A),))
-            d.text((W / 2, 1175), "FOLLOWING" if fol else "FOLLOW", font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
+            d.text((W / 2, 1175 + oy), e.get("btn2", "FOLLOWING") if fol else e.get("btn", "FOLLOW"), font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
 
 
 # ---- 3D helpers ----
@@ -376,7 +376,7 @@ def frame(t):
     img.alpha_composite(lay)
     draw_screen(img, t)
     d = ImageDraw.Draw(img)
-    d.text((W / 2, 118), getattr(S, "BRAND", "NiccoFX"), font=MB(28, "Bold"), fill=(120, 126, 138, 255), anchor="mm")
+    d.text(getattr(S, "BRAND_XY", (W / 2, 118)), getattr(S, "BRAND", "NiccoFX"), font=MB(28, "Bold"), fill=(120, 126, 138, 255), anchor="mm")
     md = getattr(S, "MODEL", None)
     if md and t < getattr(S, "MODEL_END", S.DUR):
         fa, fb = MB(22, "ExtraBold"), MB(22, "Bold")
@@ -385,7 +385,7 @@ def frame(t):
         d.text((x0, 160), a_, font=fa, fill=(240, 180, 41, 255), anchor="lm")
         d.text((x0 + wa, 160), b_, font=fb, fill=(150, 156, 168, 255), anchor="lm")
     foot = getattr(S, "FOOT", "Education only · Not financial advice")
-    if foot: d.text((W / 2, 1850), foot, font=F("Inter", 22, "Medium"), fill=(80, 86, 98, 255), anchor="mm")
+    if foot: d.text((W / 2, H - 70), foot, font=F("Inter", 22, "Medium"), fill=(80, 86, 98, 255), anchor="mm")
     return img.convert("RGB")
 
 def _r(k): return frame(k / FPS).tobytes()
@@ -396,10 +396,12 @@ if __name__ == "__main__":
         ts = [float(x) for x in sys.argv[sys.argv.index("--preview") + 1].split(",")]
         for i, t in enumerate(ts): frame(t).save(f"pv_{i}.png")
         sys.exit()
-    n = int(S.DUR * FPS)
+    n = int(S.DUR * FPS); f0 = 0
+    if "--range" in sys.argv:
+        k = sys.argv.index("--range"); f0, n = int(sys.argv[k + 1]), min(n, int(sys.argv[k + 2]))
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                           "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", out], stdin=subprocess.PIPE)
     from multiprocessing import Pool
     with Pool(os.cpu_count()) as pool:
-        for b in pool.imap(_r, range(n), chunksize=8): p.stdin.write(b)
+        for b in pool.imap(_r, range(f0, n), chunksize=8): p.stdin.write(b)
     p.stdin.close(); p.wait(); print("done", out, S.DUR)
