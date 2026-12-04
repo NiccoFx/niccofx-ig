@@ -5,7 +5,6 @@ MUSIC_VOL = 0.2
 MUSIC = '/home/user/niccofx-ig/reels/w_n3/music.mp3'
 VO_PAUSES = P
 MODEL = ("N-MODEL", "LIQUIDITY")
-CY = 1240
 CL = '/home/user/niccofx-ig/reels/clips/'
 END = T(55.5)
 DUR = END + 3.4
@@ -99,7 +98,7 @@ CAM = [(0, 4.5, 97.6, 64, 120, 0),
        (T(37.0), 47.5, 95.2, 78, 140, 0.6),
        (T(43.6), 47.5, 96.2, 56, 100, 1.0)]
 CAM = [(a, b, c, d * 1.4, e * 1.4, f) for (a, b, c, d, e, f) in CAM]
-TILT = [(0, 0.0, 0.0), (S1 - 0.1, 0.0, 0.0), (S1 + 0.6, 0.22, 0.0), (E1, 0.22, 0.05), (S2, 0.2, 0.15), (E2, 0.2, -0.1), (S3, 0.22, -0.12), (BE - 0.1, 0.2, 0.12), (BE, 0.0, 0.0)]
+TILT = []
 SHAKE = [(T(9.44), 10), (T(23.9), 12), (T(38.3), 14), (T(45.18), 10)]
 WHIP = [3.9, S1 - 0.97, T(13.3), S2 - 0.97, S3 - 0.97, S4 - 0.97, T(48.35), T(50.4), T(52.5), END]
 GLOW = [(0, "red"), (3.9, "gold"), (S1 - 1, "blue"), (S2 - 1, "gold"), (S3 - 1, "green"), (S4 - 1, "gold")]
