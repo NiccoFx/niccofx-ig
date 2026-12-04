@@ -194,7 +194,7 @@ def logo(size):
     return _logo[size]
 
 def draw_tabs(img, t, e, A):
-    d = ImageDraw.Draw(img); items = e["items"]; f = MB(24, "Bold"); iw = 104; h = 54; w = iw * len(items) + 12
+    d = ImageDraw.Draw(img); items = e["items"]; f = MB(24, "Bold"); iw = max(104, max(d.textlength(it, font=f) for it in items) + 48); h = 54; w = iw * len(items) + 12
     x0 = W / 2 - w / 2; y0 = e.get("y", 236) - h / 2
     d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=h // 2, fill=(18, 20, 26, int(240 * A)), outline=(44, 48, 58, int(255 * A)), width=2)
     act = 0; ta = -10
