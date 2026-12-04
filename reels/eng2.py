@@ -313,6 +313,13 @@ def frame(t):
     draw_screen(img, t)
     d = ImageDraw.Draw(img)
     d.text((W / 2, 118), getattr(S, "BRAND", "NiccoFX"), font=MB(28, "Bold"), fill=(120, 126, 138, 255), anchor="mm")
+    md = getattr(S, "MODEL", None)
+    if md and t < getattr(S, "MODEL_END", S.DUR):
+        fa, fb = MB(22, "ExtraBold"), MB(22, "Bold")
+        a_, b_ = md[0], "  ·  " + md[1]
+        wa, wb = d.textlength(a_, font=fa), d.textlength(b_, font=fb); x0 = W / 2 - (wa + wb) / 2
+        d.text((x0, 160), a_, font=fa, fill=(240, 180, 41, 255), anchor="lm")
+        d.text((x0 + wa, 160), b_, font=fb, fill=(150, 156, 168, 255), anchor="lm")
     foot = getattr(S, "FOOT", "Education only · Not financial advice")
     if foot: d.text((W / 2, 1850), foot, font=F("Inter", 22, "Medium"), fill=(80, 86, 98, 255), anchor="mm")
     return img.convert("RGB")
