@@ -1,6 +1,6 @@
 import sys, subprocess, numpy as np, importlib, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-S = importlib.import_module(os.environ["SPEC"]); SR = 48000; N = int(S.DUR * SR); K = os.path.dirname(os.path.abspath(__file__)) + '/kit/'
+S = importlib.import_module(os.environ["SPEC"]); SR = 48000; N = int(S.DUR * SR); K = os.environ.get('KIT', os.path.dirname(os.path.abspath(__file__)) + '/kit/')
 def load(p):
     raw = subprocess.run(['ffmpeg', '-v', 'error', '-i', p, '-ac', '1', '-ar', str(SR), '-f', 'f32le', '-'], capture_output=True).stdout
     return np.frombuffer(raw, dtype=np.float32).copy()
