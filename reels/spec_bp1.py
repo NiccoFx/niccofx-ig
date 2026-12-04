@@ -8,17 +8,46 @@ EL = []
 def C(i, o, h, l, c, a, b, g=0.22, **kw):
     return dict(k="c", i=i, o=o, h=h, l=l, c=c, a=a, b=b, g=g, **kw)
 
-# ---- title ----
-EL += [dict(k="title", sub="GOLD ENTRY BLUEPRINT", parts=[("3-STEP ", "white"), ("SNIPER ENTRY", "gold")], size=70, y=760, a=0.05, b=3.55),
-       dict(k="stag", text="1H", style="solid", col="gold", size=34, x=330, y=980, a=0.6, b=3.55),
-       dict(k="stag", text="15M", style="solid", col="blue", size=34, x=540, y=980, a=0.9, b=3.55),
-       dict(k="stag", text="5M", style="solid", col="green", size=34, x=750, y=980, a=1.2, b=3.55),
-       dict(k="stag", text="SWEEP", style="outline", col="gold", size=24, x=330, y=1070, a=1.6, b=3.55),
-       dict(k="stag", text="CONFIRM", style="outline", col="blue", size=24, x=540, y=1070, a=1.9, b=3.55),
-       dict(k="stag", text="ENTER", style="outline", col="green", size=24, x=750, y=1070, a=2.2, b=3.55)]
+# ---- hook: 3-panel preview (1H | 15M | 5M) ----
+HB = 4.4
+def SC(x, yo, yc, yh, yl, a, w=18, g=0.2): return dict(k="sc", x=x, yo=yo, yc=yc, yh=yh, yl=yl, a=a, b=HB, w=w, g=g)
+EL += [dict(k="title", sub="GOLD ENTRY BLUEPRINT", parts=[("3-STEP ", "white"), ("SNIPER ENTRY", "gold")], size=70, y=420, a=0.0, b=HB),
+       dict(k="sline", x1=360, y1=520, x2=360, y2=1420, col="white", alpha=0.25, a=0.0, b=HB),
+       dict(k="sline", x1=720, y1=520, x2=720, y2=1420, col="white", alpha=0.25, a=0.0, b=HB),
+       dict(k="stag", text="1H", style="solid", col="gold", size=30, x=180, y=570, a=0.05, b=HB),
+       dict(k="stag", text="15M", style="solid", col="blue", size=30, x=540, y=570, a=0.95, b=HB),
+       dict(k="stag", text="5M", style="solid", col="green", size=30, x=900, y=570, a=1.85, b=HB)]
+# 1H panel
+EL += [SC(140, 720, 1150, 690, 1200, 0.1, w=44, g=0.3), SC(230, 1130, 980, 950, 1265, 0.45, w=44, g=0.4),
+       dict(k="sline", x1=95, y1=690, x2=300, y2=690, col="gold", alpha=0.8, a=0.3, b=HB),
+       dict(k="stag", text="TARGET", style="outline", col="gold", size=16, x=262, y=665, a=0.35, b=HB),
+       dict(k="sline", x1=95, y1=1200, x2=300, y2=1200, col="white", alpha=0.45, a=0.4, b=HB),
+       dict(k="sring", x=230, y=1265, col="gold", r=18, a=0.75, b=HB),
+       dict(k="stag", text="SWEEP", style="outline", col="gold", size=20, x=180, y=1370, a=0.8, b=HB)]
+# 15M panel
+P2 = [(410, 820, 900, 800, 910), (440, 900, 960, 890, 975), (470, 960, 1040, 950, 1050), (500, 1040, 1090, 1030, 1110), (530, 1090, 1060, 1050, 1100),
+      (560, 1060, 1130, 1050, 1145), (590, 1130, 1000, 990, 1270), (620, 1000, 930, 920, 1010), (650, 930, 960, 915, 970), (680, 960, 915, 905, 975)]
+EL += [SC(x, yo, yc, yh, yl, 1.0 + j * 0.07) for j, (x, yo, yc, yh, yl) in enumerate(P2)]
+EL += [dict(k="sline", x1=545, y1=1200, x2=700, y2=1200, col="white", alpha=0.45, a=1.3, b=HB),
+       dict(k="sring", x=590, y=1270, col="blue", r=18, a=1.55, b=HB),
+       dict(k="stag", text="CONFIRM", style="outline", col="blue", size=20, x=540, y=1370, a=1.6, b=HB)]
+# 5M panel
+P3 = [(760, 1080, 1120, 1070, 1130), (788, 1120, 1100, 1090, 1130), (816, 1100, 1170, 1095, 1180), (844, 1170, 1205, 1160, 1225),
+      (872, 1205, 1135, 1125, 1215), (900, 1135, 1060, 1050, 1145)]
+RUN3 = [(928, 1060, 965, 955, 1070), (956, 965, 880, 870, 975), (984, 880, 790, 780, 890), (1012, 790, 708, 700, 800)]
+EL += [SC(x, yo, yc, yh, yl, 1.9 + j * 0.07) for j, (x, yo, yc, yh, yl) in enumerate(P3)]
+EL += [dict(k="sbox", x1=860, y1=1150, x2=1040, y2=1235, col="red", fill=0.2, a=2.3, b=HB),
+       dict(k="sbox", x1=860, y1=700, x2=1040, y2=1150, col="green", fill=0.16, up=True, g=0.5, a=2.3, b=HB),
+       dict(k="sbox", x1=800, y1=1105, x2=1040, y2=1150, col="blue", fill=0.22, a=2.15, b=HB),
+       dict(k="stag", text="SL", style="solid", col="red", size=14, x=1024, y=1250, a=2.4, b=HB)]
+EL += [SC(x, yo, yc, yh, yl, 2.5 + j * 0.12) for j, (x, yo, yc, yh, yl) in enumerate(RUN3)]
+EL += [dict(k="stag", text="TP HIT", style="solid", col="green", size=18, x=990, y=670, a=3.0, b=HB),
+       dict(k="stag", text="FVG + TP", style="outline", col="green", size=20, x=900, y=1370, a=3.0, b=HB),
+       dict(k="stag", text="1H SWEEP  >  15M CONFIRM  >  5M FVG ENTRY", style="outline", col="white", size=24, x=540, y=1500, a=3.2, b=HB),
+       dict(k="stag", text="✓ NEVER MISS A SNIPER ENTRY AGAIN", style="outline", col="green", size=24, x=540, y=1590, a=3.5, b=HB)]
 
 # ---- step 01 ----
-EL += [dict(k="step", n="01", sub="1H LIQUIDITY SWEEP", col="gold", a=3.66, b=5.25)]
+EL += [dict(k="step", n="01", sub="1H LIQUIDITY SWEEP", col="gold", a=4.45, b=5.25)]
 B1 = 13.72
 EL += [dict(k="tabs", items=["1H", "15M", "5M"], keys=[(0, 0)], a=5.3, b=B1),
        C(0, 101, 104, 88, 90, 5.35, B1, g=0.5),
@@ -88,6 +117,6 @@ CAM = [(0, 0.5, 96, 230, 40, 0),
        (23.35, 45, 90, 80, 44, 1.6),
        (26.3, 48.0, 95.5, 56, 27, 1.8)]
 SHAKE = [(8.0, 14), (18.3, 12), (26.8, 10), (30.96, 12)]
-WHIP = [3.62, 13.78, 21.82, 32.34, 34.7, 38.33]
+WHIP = [4.42, 13.78, 21.82, 32.34, 34.7, 38.33]
 GLOW = [(0, "gold"), (13.78, "blue"), (21.82, "green"), (32.34, "gold")]
-SFX = [("whoosh", t) for t in (3.62, 13.78, 21.82, 32.34, 34.7)] + [("ding", 8.0), ("ding", 12.64), ("ding", 18.3), ("ding", 26.8), ("ding", 30.96), ("money", 37.2)]
+SFX = [("whoosh", t) for t in (4.42, 13.78, 21.82, 32.34, 34.7)] + [("ding", 8.0), ("ding", 12.64), ("ding", 18.3), ("ding", 26.8), ("ding", 30.96), ("money", 37.2)]

@@ -224,12 +224,39 @@ def spaced(d, x, y, text, f, fill, sp, anchor="mm"):
 
 def draw_screen(img, t):
     d = ImageDraw.Draw(img)
+    # translucent screen primitives go on an overlay first (boxes under candles)
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov); used = False
+    for e in sorted([e for e in S.EL if e["k"] in ("sbox", "sline", "sring")], key=lambda e: 0 if e["k"] == "sbox" else 1):
+        A = win(t, e["a"], e.get("b", 1e9))
+        if A <= 0: continue
+        used = True; k = e["k"]
+        if k == "sline":
+            g = ease((t - e["a"]) / 0.4); x2 = e["x1"] + (e["x2"] - e["x1"]) * g; y2 = e["y1"] + (e["y2"] - e["y1"]) * g
+            col = c(e.get("col", "white")) + (int(255 * A * e.get("alpha", 0.5)),)
+            if e.get("dash", True): dashed(od, e["x1"], e["y1"], x2, y2, col, w=e.get("w", 2), dash=10, gap=8)
+            else: od.line([e["x1"], e["y1"], x2, y2], fill=col, width=e.get("w", 2))
+        elif k == "sring":
+            col = c(e.get("col", "gold")); r = e.get("r", 22) * (0.5 + 0.5 * back((t - e["a"]) / 0.35)); x, y = e["x"], e["y"]
+            od.ellipse([x - r * 2, y - r * 2, x + r * 2, y + r * 2], outline=col + (int(45 * A),), width=2)
+            od.ellipse([x - r, y - r, x + r, y + r], outline=col + (int(255 * A),), width=4)
+        elif k == "sbox":
+            col = c(e["col"]); g = ease((t - e["a"]) / e.get("g", 0.4)); y1, y2 = e["y1"], e["y2"]
+            if e.get("up"): y1 = y2 + (y1 - y2) * g
+            od.rectangle([e["x1"], y1, e["x2"], y2], fill=col + (int(255 * A * e.get("fill", 0.18)),), outline=col + (int(220 * A),), width=2)
+    if used: img.alpha_composite(ov)
     for e in S.EL:
         k = e["k"]
-        if k in ("c", "hl", "zone", "ring", "warrow", "pos", "wtag"): continue
+        if k in ("c", "hl", "zone", "ring", "warrow", "pos", "wtag", "sbox", "sline", "sring"): continue
         A = win(t, e["a"], e.get("b", 1e9))
         if A <= 0: continue
         if k == "tabs": draw_tabs(img, t, e, A)
+        elif k == "sc":
+            g = ease((t - e["a"]) / e.get("g", 0.2)); yo, yh, yl, yc = e["yo"], e["yh"], e["yl"], e["yc"]
+            col = c(e.get("col", "green" if yc <= yo else "red")); al = int(255 * A)
+            cur = yo + (yc - yo) * g; top = min(yo, cur) - (min(yo, yc) - yh) * g; bot = max(yo, cur) + (yl - max(yo, yc)) * g
+            x = e["x"]; bw = e.get("w", 18)
+            d.line([x, top, x, bot], fill=col + (al,), width=3)
+            d.rectangle([x - bw / 2, min(yo, cur), x + bw / 2, max(max(yo, cur), min(yo, cur) + 3)], fill=col + (al,))
         elif k == "stag":
             paste(img, tag_tile(e["text"], e.get("style", "outline"), e.get("col", "gold"), e.get("size", 28)), e["x"], e["y"], pop(t, e["a"]), A, e.get("anchor", "c"))
         elif k == "title":
