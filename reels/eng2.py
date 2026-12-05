@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 S = importlib.import_module(os.environ.get("SPEC", "spec"))
 W, H, FPS = getattr(S, "W", 1080), getattr(S, "H", 1920), 30
 
-GREEN = (38, 232, 112); RED = (232, 44, 84); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
+GREEN = (24, 255, 120); RED = (255, 46, 92); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
 WHITE = (245, 246, 248); GRAY = (140, 146, 158); DARK = (28, 31, 38); ORANGE = (249, 146, 32)
 COL = dict(green=GREEN, red=RED, gold=GOLD, blue=BLUE, white=WHITE, gray=GRAY, orange=ORANGE, dark=DARK)
 def c(x): return COL[x] if isinstance(x, str) else tuple(x)
@@ -136,11 +136,13 @@ def pop(t, a): return 0.55 + 0.45 * back((t - a) / 0.32)
 
 # ---------- world layer ----------
 def draw_world(t, v):
-    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(lay)
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
+    base = Image.new("RGBA", (W, H), (0, 0, 0, 0)); db = ImageDraw.Draw(base)
     els = [e for e in S.EL if e["k"] in ("c", "hl", "zone", "ring", "warrow", "pos") and win(t, e["a"], e.get("b", 1e9)) > 0]
     els.sort(key=lambda e: {"zone": 0, "pos": 0, "hl": 1, "warrow": 2, "c": 3, "ring": 4}[e["k"]])
     for e in els:
         A = win(t, e["a"], e.get("b", 1e9)); al = int(255 * A * e.get("op", 1)); k = e["k"]
+        d = db if k in ("zone", "pos") else dl
         if k == "c":
             g = ease((t - e["a"]) / e.get("g", 0.22)); o, h, l, cc = e["o"], e["h"], e["l"], e["c"]
             col = c(e.get("col", "green" if cc >= o else "red"))
@@ -173,9 +175,12 @@ def draw_world(t, v):
             xe, ye = x1 + (x2 - x1) * g, y1 + (y2 - y1) * g; col = c(e.get("col", "green")) + (al,)
             dashed(d, x1, y1, xe, ye, col, w=4); ang = math.atan2(ye - y1, xe - x1)
             for s in (-1, 1): d.line([xe, ye, xe - 26 * math.cos(ang + s * 0.5), ye - 26 * math.sin(ang + s * 0.5)], fill=col, width=4)
-    small = lay.resize((W // 4, H // 4), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.BILINEAR)
-    a = np.array(small); a[..., 3] = np.clip(a[..., 3].astype(np.float32) * 0.8, 0, 255).astype(np.uint8)
-    out = Image.fromarray(a); out.alpha_composite(lay)
+    GL = getattr(S, "GLOW_K", 1.0)
+    wide = lay.resize((W // 6, H // 6), Image.BILINEAR).filter(ImageFilter.GaussianBlur(6)).resize((W, H), Image.BILINEAR)
+    tight = lay.resize((W // 2, H // 2), Image.BILINEAR).filter(ImageFilter.GaussianBlur(4)).resize((W, H), Image.BILINEAR)
+    a = np.array(wide); a[..., 3] = np.clip(a[..., 3].astype(np.float32) * 2.6 * GL, 0, 255).astype(np.uint8)
+    b = np.array(tight); b[..., 3] = np.clip(b[..., 3].astype(np.float32) * 2.2 * GL, 0, 255).astype(np.uint8)
+    out = base; out.alpha_composite(Image.fromarray(a)); out.alpha_composite(Image.fromarray(b)); out.alpha_composite(lay)
     # world-anchored tags
     for e in S.EL:
         if e["k"] != "wtag": continue
