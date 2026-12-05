@@ -10,7 +10,7 @@ sys.path.insert(0, HERE)
 S = importlib.import_module(os.environ.get("SPEC", "spec"))
 W, H, FPS = getattr(S, "W", 1080), getattr(S, "H", 1920), 30
 
-GREEN = (24, 255, 120); RED = (255, 46, 92); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
+GREEN = (0, 255, 98); RED = (255, 0, 0); GOLD = (250, 204, 21); BLUE = (37, 125, 245)
 WHITE = (245, 246, 248); GRAY = (140, 146, 158); DARK = (28, 31, 38); ORANGE = (249, 146, 32)
 COL = dict(green=GREEN, red=RED, gold=GOLD, blue=BLUE, white=WHITE, gray=GRAY, orange=ORANGE, dark=DARK)
 def c(x): return COL[x] if isinstance(x, str) else tuple(x)
@@ -147,7 +147,7 @@ def draw_world(t, v):
             g = ease((t - e["a"]) / e.get("g", 0.22)); o, h, l, cc = e["o"], e["h"], e["l"], e["c"]
             col = c(e.get("col", "green" if cc >= o else "red"))
             cur = o + (cc - o) * g; hi = max(o, cur) + (h - max(o, cc)) * g; lo = min(o, cur) - (min(o, cc) - l) * g
-            x = v.X(e["i"]); bw = max(4, v.sx * e.get("bw", 0.62)); ww = max(2, min(6, bw * 0.12))
+            x = v.X(e["i"]); bw = max(4, v.sx * e.get("bw", 0.62)); ww = max(3, min(7, bw * 0.16))
             d.line([x, v.Y(hi), x, v.Y(lo)], fill=col + (al,), width=int(ww))
             y1, y2 = sorted([v.Y(o), v.Y(cur)])
             d.rectangle([x - bw / 2, y1, x + bw / 2, max(y2, y1 + 3)], fill=col + (al,))
@@ -405,7 +405,7 @@ if __name__ == "__main__":
     if "--range" in sys.argv:
         k = sys.argv.index("--range"); f0, n = int(sys.argv[k + 1]), min(n, int(sys.argv[k + 2]))
     p = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
-                          "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "18", "-preset", "medium", out], stdin=subprocess.PIPE)
+                          "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-crf", "16", "-preset", "medium", out], stdin=subprocess.PIPE)
     from multiprocessing import Pool
     with Pool(os.cpu_count()) as pool:
         for b in pool.imap(_r, range(f0, n), chunksize=8): p.stdin.write(b)
