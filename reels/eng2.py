@@ -17,7 +17,7 @@ def c(x): return COL[x] if isinstance(x, str) else tuple(x)
 
 _fc = {}
 def F(name, size, var=None):
-    k = (name, size, var)
+    size = int(size); k = (name, size, var)
     if k not in _fc:
         f = ImageFont.truetype(f"{HERE}/fonts/{name}.ttf", int(size))
         if var:
@@ -76,6 +76,8 @@ def glow_col(t):
             cur = tuple(prev[j] + (c(col)[j] - prev[j]) * k for j in range(3))
     return cur
 def background(t):
+    if getattr(S, "PLAIN_BG", None) is not None:
+        return Image.new("RGBA", (W, H), tuple(S.PLAIN_BG) + (255,))
     col = tuple(int(v) for v in glow_col(t)); key = tuple(v // 4 for v in col)
     if key not in _bgc:
         arr = np.array([3, 3, 5], np.float32) + GLOWMAP * np.array(col, np.float32) * 0.075
@@ -256,6 +258,14 @@ def draw_screen(img, t):
         if A <= 0: continue
         if k == "clip": draw_clip(img, t, e, A)
         elif k == "caps": draw_caps(img, t, e)
+        elif k == "caps2": draw_caps2(img, t, e)
+        elif k == "bgimg": draw_bgimg(img, t, e, A)
+        elif k == "mt5": draw_mt5(img, t, e, A)
+        elif k == "doc": draw_doc(img, t, e, A)
+        elif k == "srv": draw_srv(img, t, e, A)
+        elif k == "src": draw_src(img, t, e, A)
+        elif k == "mtchart": draw_mtchart(img, t, e, A)
+        elif k == "photo": draw_photo(img, t, e, A)
         elif k == "card": draw_card(img, t, e, A)
         elif k == "ticket": draw_ticket(img, t, e, A)
         elif k == "dot": draw_dot(img, t, e, A)
@@ -419,6 +429,176 @@ def draw_count(img, t, e, A):
 def draw_xmark(img, t, e, A):
     d = ImageDraw.Draw(img); r = e.get("r", 70) * ease((t - e["a"]) / 0.25); x, y = e["x"], e["y"]; col = c(e.get("col", "red")) + (int(255 * A),)
     d.line([x - r, y - r, x + r, y + r], fill=col, width=14); d.line([x - r, y + r, x + r, y - r], fill=col, width=14)
+
+
+# ---------- reference ("doc") style elements ----------
+_imgc = {}
+def _bgimg(path):
+    if path not in _imgc:
+        try:
+            im = Image.open(path).convert("RGB")
+        except Exception:
+            im = Image.new("RGB", (W, H), (40, 44, 52))
+        sc = max(W / im.width, H / im.height); im = im.resize((int(im.width * sc) + 2, int(im.height * sc) + 2), Image.LANCZOS)
+        _imgc[path] = im
+    return _imgc[path]
+
+def draw_bgimg(img, t, e, A):
+    im = _bgimg(e["path"]); a, b = e["a"], e.get("b", e["a"] + 5)
+    k = cl((t - a) / max(0.1, b - a)); z = e.get("z0", 1.0) + (e.get("z1", 1.08) - e.get("z0", 1.0)) * k
+    w, h = int(im.width * z), int(im.height * z); im2 = im.resize((w, h), Image.BILINEAR)
+    x0 = (w - W) // 2 + int(e.get("dx", 0) * k); y0 = (h - H) // 2 + int(e.get("dy", 0) * k)
+    im2 = im2.crop((x0, y0, x0 + W, y0 + H))
+    if e.get("blur"): im2 = im2.filter(ImageFilter.GaussianBlur(e["blur"]))
+    dk = e.get("dark", 0.35)
+    arr = np.asarray(im2).astype(np.float32) * (1 - dk)
+    yy_ = np.linspace(0, 1, H)[:, None, None]; vig = 1 - 0.55 * np.clip((0.35 - yy_) / 0.35, 0, 1) - 0.6 * np.clip((yy_ - 0.75) / 0.25, 0, 1)
+    arr = arr * vig
+    out = Image.fromarray(np.clip(arr, 0, 255).astype(np.uint8)).convert("RGBA")
+    if A < 0.999: out.putalpha(int(255 * A))
+    img.alpha_composite(out)
+
+def draw_caps2(img, t, e):
+    groups = e["groups"]; gi = None
+    for k, g in enumerate(groups):
+        if g[0][0] - 0.05 <= t: gi = k
+    if gi is None: return
+    g = groups[gi]; nxt = groups[gi + 1][0][0] if gi + 1 < len(groups) else 1e9
+    if t > nxt - 0.05 or t > e.get("b", 1e9): return
+    d = ImageDraw.Draw(img); fs = e.get("size", 58); f = F("Inter", fs, "SemiBold"); fb = F("Inter", fs, "Bold"); y0 = e.get("y", 300)
+    ws = [w for _, w in g]; lines = _wrap_words(d, ws, fb, 940); lh = fs * 1.3
+    act = max([k for k, (tw, _) in enumerate(g) if tw - 0.05 <= t], default=-1); idx = 0
+    for li, line in enumerate(lines):
+        sp = d.textlength(" ", font=f); tw = sum(d.textlength(w, font=fb) for w in line) + sp * (len(line) - 1)
+        x = W / 2 - tw / 2; y = y0 + li * lh
+        for w in line:
+            ww = d.textlength(w, font=fb); ts = g[idx][0]
+            if ts - 0.05 <= t:
+                k = cl((t - ts + 0.05) / 0.12)
+                if idx == act:
+                    pad = 8; bx = [x - pad, y - fs * 0.62, x + ww + pad, y + fs * 0.62]
+                    d.rectangle(bx, outline=(235, 238, 245, int(255 * k)), width=3)
+                    for cx_, cy_ in ((bx[0], bx[1]), (bx[2], bx[1]), (bx[0], bx[3]), (bx[2], bx[3])):
+                        d.ellipse([cx_ - 6, cy_ - 6, cx_ + 6, cy_ + 6], fill=(10, 10, 12, 255), outline=(235, 238, 245, int(255 * k)), width=3)
+                    d.text((x, y), w, font=fb, fill=(255, 255, 255, int(255 * k)), anchor="lm")
+                else:
+                    d.text((x, y), w, font=fb, fill=(150, 154, 162, int(255 * k)), anchor="lm")
+            x += ww + sp; idx += 1
+
+def _shadow(img, box, r=18, blur=30, alpha=200):
+    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0)); ImageDraw.Draw(sh).rounded_rectangle(box, radius=r, fill=(0, 0, 0, alpha))
+    img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
+
+def draw_mt5(img, t, e, A):
+    s = e.get("scale", 1.0); fl = 6 * math.sin(t * 1.3)
+    w, h = 720 * s, 560 * s; cx, cy = e.get("x", 540), e.get("y", 900) + fl + 30 * (1 - ease((t - e["a"]) / 0.4))
+    x0, y0 = cx - w / 2, cy - h / 2; al = int(255 * A)
+    _shadow(img, [x0, y0 + 20, x0 + w, y0 + h + 20], alpha=int(180 * A))
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=10 * s, fill=(250, 250, 251, al), outline=(200, 204, 210, al), width=2)
+    d.rectangle([x0, y0, x0 + w, y0 + 40 * s], fill=(240, 241, 244, al))
+    f1 = F("Inter", 17 * s, "Medium"); f2 = F("Inter", 19 * s, "Medium"); fb = F("Inter", 30 * s, "Bold"); fp = F("Inter", 46 * s, "SemiBold")
+    d.text((x0 + 14 * s, y0 + 20 * s), "Order: " + e.get("sym", "XAUUSD") + ", Gold vs US Dollar", font=f1, fill=(40, 44, 52, al), anchor="lm")
+    d.text((x0 + w - 18 * s, y0 + 20 * s), "—   ☐   ✕", font=f1, fill=(90, 94, 100, al), anchor="rm")
+    items = ["Market Execution", "Limit Order", "Stop Order", "Stop Limit Order", "", "One Click Trading", "Tick Chart", "Depth of Market"]
+    for i, it in enumerate(items):
+        if not it: continue
+        yy = y0 + (70 + i * 34) * s
+        if i == 0: d.rectangle([x0 + 8 * s, yy - 15 * s, x0 + 200 * s, yy + 15 * s], fill=(226, 234, 248, al))
+        d.text((x0 + 22 * s, yy), it, font=f1, fill=(50, 54, 62, al), anchor="lm")
+    fx = x0 + 230 * s
+    rows = [("Symbol:", e.get("sym", "XAUUSD")), ("Volume:", "0.10"), ("Stop Loss:", "0.00"), ("Take Profit:", "0.00"), ("Fill policy:", "Fill or Kill")]
+    for i, (k_, v) in enumerate(rows):
+        yy = y0 + (70 + i * 34) * s
+        d.text((fx, yy), k_, font=f2, fill=(70, 74, 82, al), anchor="lm")
+        d.rectangle([fx + 130 * s, yy - 13 * s, fx + 330 * s, yy + 13 * s], fill=(255, 255, 255, al), outline=(190, 194, 200, al))
+        d.text((fx + 140 * s, yy), v, font=f1, fill=(30, 34, 40, al), anchor="lm")
+    d.text((fx + 225 * s, y0 + 330 * s), e["bid"] + " / " + e["ask"], font=fp, fill=(25, 28, 34, al), anchor="mm")
+    tc = e.get("tc", 1e9); by = y0 + 410 * s; bh = 46 * s
+    d.rectangle([fx, by, fx + 220 * s, by + bh], fill=(214, 64, 64, al)); d.text((fx + 110 * s, by + bh / 2), "Sell by Market", font=f2, fill=(255, 255, 255, al), anchor="mm")
+    bc = (40, 110, 235) if not (tc <= t < tc + 0.35) else (20, 70, 190)
+    d.rectangle([fx + 240 * s, by, fx + 460 * s, by + bh], fill=bc + (al,)); d.text((fx + 350 * s, by + bh / 2), "Buy by Market", font=f2, fill=(255, 255, 255, al), anchor="mm")
+    if e.get("label"): d.text((cx, y0 + h + 40 * s), e["label"], font=F("Inter", 24, "Medium"), fill=(150, 154, 162, al), anchor="mm")
+    if t >= tc:  # cursor
+        k = ease((t - tc + 0.4) / 0.4); px, py = fx + 350 * s + 60 * (1 - k), by + bh / 2 + 40 * (1 - k)
+        d.polygon([(px, py), (px, py + 34), (px + 10, py + 25), (px + 22, py + 30)], fill=(255, 255, 255, al), outline=(0, 0, 0, al))
+    img.alpha_composite(ov)
+
+def draw_doc(img, t, e, A):
+    w = e.get("w", 900); x0 = e.get("x", 540) - w / 2; y0 = e["y"] + 30 * (1 - ease((t - e["a"]) / 0.45))
+    fs = e.get("fs", 40); f = F("CrimsonPro-Regular", fs); fbd = F("CrimsonPro-Bold", fs); lh = fs * 1.35
+    rows = e["lines"]; h = 80 + lh * len(rows) + 60
+    _shadow(img, [x0, y0 + 10, x0 + w, y0 + h + 10], r=4, alpha=int(200 * A))
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov); al = int(255 * A)
+    d.rectangle([x0, y0, x0 + w, y0 + h], fill=(242, 240, 234, al))
+    if e.get("head"):
+        d.text((x0 + 40, y0 + 42), e["head"], font=F("CrimsonPro-Bold", 26), fill=(60, 60, 60, al), anchor="lm")
+        d.line([x0 + 40, y0 + 64, x0 + w - 40, y0 + 64], fill=(170, 168, 160, al), width=1)
+    ht = e.get("ht", 1e9)
+    for i, segs in enumerate(rows):
+        x = x0 + 44; y = y0 + 100 + lh * i
+        for txt, hl in segs:
+            ff = fbd if hl else f; tw = d.textlength(txt, font=ff)
+            if hl and t >= ht:
+                k = ease((t - ht) / 0.35); d.rectangle([x - 4, y - fs * 0.5, x - 4 + (tw + 8) * k, y + fs * 0.55], fill=e.get("hc", (255, 224, 80)) + (al,))
+            d.text((x, y), txt, font=ff, fill=(25, 25, 28, al), anchor="lm"); x += tw
+    img.alpha_composite(ov)
+    # soft fade on top & bottom edges for "scan" feel
+    if e.get("src"):
+        ImageDraw.Draw(img).text((e.get("x", 540), y0 + h + 40), e["src"], font=F("Inter", 24, "Medium"), fill=(140, 144, 152, al), anchor="mm")
+
+def draw_srv(img, t, e, A):
+    x0, y0, w, h = e.get("x", 120), e["y"], 840, 170; al = int(255 * A)
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=14, fill=(20, 22, 26, int(235 * A)), outline=(70, 74, 82, al), width=2)
+    d.text((x0 + w / 2, y0 + 38), e.get("title", "Broker's MT5 Server"), font=F("Inter", 28, "SemiBold"), fill=(220, 222, 228, al), anchor="mm")
+    st = e["stages"]; xs = [x0 + 150, x0 + w / 2 + 40, x0 + w - 110]
+    for i, (lab, ts) in enumerate(st):
+        on = t >= ts; col = (60, 200, 110) if on else (110, 114, 122)
+        d.text((xs[i], y0 + 110), lab, font=F("Inter", 32, "Bold" if on else "Medium"), fill=col + (al,), anchor="mm")
+        if i < len(st) - 1:
+            xa, xb = xs[i] + 75, xs[i + 1] - 75; k = ease((t - ts) / 0.4) if on else 0
+            d.line([xa, y0 + 110, xb, y0 + 110], fill=(80, 84, 92, al), width=3)
+            if k > 0: d.line([xa, y0 + 110, xa + (xb - xa) * k, y0 + 110], fill=(60, 200, 110, al), width=4)
+    img.alpha_composite(ov)
+
+def draw_src(img, t, e, A):
+    ImageDraw.Draw(img).text((e.get("x", 540), e["y"]), e["text"], font=F("Inter", e.get("size", 24), "Medium"), fill=(140, 144, 152, int(255 * A)), anchor="mm")
+
+def draw_mtchart(img, t, e, A):
+    x0, y0, w, h = e.get("x0", 40), e["y"], e.get("w", 1000), e.get("h", 760); al = int(255 * A)
+    _shadow(img, [x0, y0 + 16, x0 + w, y0 + h + 16], alpha=int(180 * A))
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    d.rectangle([x0, y0, x0 + w, y0 + h], fill=(255, 255, 255, al), outline=(190, 194, 200, al), width=2)
+    d.rectangle([x0, y0, x0 + w, y0 + 38], fill=(240, 241, 244, al))
+    d.text((x0 + 14, y0 + 19), e.get("title", "XAUUSD, M15"), font=F("Inter", 18, "Medium"), fill=(40, 44, 52, al), anchor="lm")
+    D_ = e["data"]; n = len(D_); lo = min(r[2] for r in D_); hi = max(r[1] for r in D_); pad = (hi - lo) * 0.12; lo -= pad; hi += pad
+    pw = w - 110; ph = h - 80; px0 = x0 + 10; py0 = y0 + 50
+    Y = lambda p: py0 + (hi - p) / (hi - lo) * ph
+    for gi in range(6):
+        p = lo + (hi - lo) * gi / 5; yy = Y(p); d.line([px0, yy, px0 + pw, yy], fill=(232, 234, 238, al), width=1)
+        d.text((x0 + w - 8, yy), f"{p:.1f}", font=F("Inter", 16, "Medium"), fill=(110, 114, 122, al), anchor="rm")
+    cw = pw / n; nshow = int(cl((t - e["a"]) / e.get("rev", 1.2)) * n + 0.999)
+    for i, (o, hh, l, c_) in enumerate(D_[:nshow]):
+        xx = px0 + cw * (i + 0.5); col = (38, 166, 91) if c_ >= o else (214, 64, 64)
+        d.line([xx, Y(hh), xx, Y(l)], fill=col + (al,), width=2)
+        y1, y2 = sorted([Y(o), Y(c_)]); d.rectangle([xx - cw * 0.35, y1, xx + cw * 0.35, max(y2, y1 + 2)], fill=col + (al,))
+    for ln in e.get("lines", []):
+        if t >= ln["t"]:
+            k = ease((t - ln["t"]) / 0.4); yy = Y(ln["p"]); col = ln.get("col", (30, 30, 30))
+            d.line([px0, yy, px0 + pw * k, yy], fill=col + (al,), width=3)
+            d.rectangle([x0 + w - 104, yy - 14, x0 + w - 2, yy + 14], fill=col + (al,))
+            d.text((x0 + w - 53, yy), f"{ln['p']:.1f}", font=F("Inter", 17, "Bold"), fill=(255, 255, 255, al), anchor="mm")
+            d.text((px0 + 14, yy - 22 if ln.get("up", True) else yy + 22), ln["label"], font=F("Inter", 22, "Bold"), fill=col + (al,), anchor="lm")
+    img.alpha_composite(ov)
+
+def draw_photo(img, t, e, A):
+    im = _bgimg(e["path"]); w, h = e["w"], e["h"]; sc = max(w / im.width, h / im.height)
+    p = im.resize((int(im.width * sc) + 1, int(im.height * sc) + 1), Image.BILINEAR); ox, oy = (p.width - w) // 2, (p.height - h) // 2
+    p = p.crop((ox, oy, ox + w, oy + h)).convert("RGBA"); p.putalpha(int(255 * A))
+    y = e["y"] + 30 * (1 - ease((t - e["a"]) / 0.4)); _shadow(img, [e["x"], y + 12, e["x"] + w, y + h + 12], r=6, alpha=int(170 * A))
+    img.alpha_composite(p, (int(e["x"]), int(y)))
+    if e.get("label"): ImageDraw.Draw(img).text((e["x"] + w / 2, y + h + 30), e["label"], font=F("Inter", 26, "SemiBold"), fill=(200, 204, 212, int(255 * A)), anchor="mm")
 
 # ---- 3D helpers ----
 import numpy as _np
