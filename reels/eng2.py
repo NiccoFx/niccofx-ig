@@ -255,6 +255,12 @@ def draw_screen(img, t):
         A = win(t, e["a"], e.get("b", 1e9))
         if A <= 0: continue
         if k == "clip": draw_clip(img, t, e, A)
+        elif k == "caps": draw_caps(img, t, e)
+        elif k == "card": draw_card(img, t, e, A)
+        elif k == "ticket": draw_ticket(img, t, e, A)
+        elif k == "dot": draw_dot(img, t, e, A)
+        elif k == "count": draw_count(img, t, e, A)
+        elif k == "xmark": draw_xmark(img, t, e, A)
         elif k == "tabs": draw_tabs(img, t, e, A)
         elif k == "sc":
             g = ease((t - e["a"]) / e.get("g", 0.2)); yo, yh, yl, yc = e["yo"], e["yh"], e["yl"], e["yc"]
@@ -310,6 +316,109 @@ def draw_screen(img, t):
             d.rounded_rectangle(bx, radius=35, fill=((40, 44, 54) if fol else BLUE) + (int(255 * A),))
             d.text((W / 2, 1175 + oy), e.get("btn2", "FOLLOWING") if fol else e.get("btn", "FOLLOW"), font=MB(32, "ExtraBold"), fill=WHITE + (int(255 * A),), anchor="mm")
 
+
+
+# ---------- documentary elements (captions, cards, ticket, packets, counters) ----------
+def _wrap_words(d, words, f, maxw):
+    lines, cur = [], []
+    for w in words:
+        test = " ".join(x for x in cur + [w])
+        if cur and d.textlength(test, font=f) > maxw: lines.append(cur); cur = [w]
+        else: cur.append(w)
+    if cur: lines.append(cur)
+    return lines
+
+def draw_caps(img, t, e):
+    groups = e["groups"]  # list of [(t, word), ...]
+    gi = None
+    for k, g in enumerate(groups):
+        if g[0][0] - 0.05 <= t: gi = k
+    if gi is None: return
+    g = groups[gi]; nxt = groups[gi + 1][0][0] if gi + 1 < len(groups) else 1e9
+    if t > nxt - 0.05 or t > e.get("b", 1e9): return
+    d = ImageDraw.Draw(img); f = MB(e.get("size", 60), "Black"); y0 = e.get("y", 300)
+    ws = [w for _, w in g]; lines = _wrap_words(d, ws, f, 960); idx = 0; lh = e.get("size", 60) * 1.25
+    act = max(k for k, (tw, _) in enumerate(g) if tw - 0.05 <= t) if any(tw - 0.05 <= t for tw, _ in g) else -1
+    for li, line in enumerate(lines):
+        sp = d.textlength(" ", font=f); tw = sum(d.textlength(w, font=f) for w in line) + sp * (len(line) - 1)
+        x = W / 2 - tw / 2; y = y0 + li * lh
+        for w in line:
+            ww = d.textlength(w, font=f); ts = g[idx][0]
+            if ts - 0.05 <= t:
+                k = cl((t - ts + 0.05) / 0.12); yy = y + 14 * (1 - k)
+                if idx == act:
+                    pad = 12; d.rounded_rectangle([x - pad, yy - lh * 0.42, x + ww + pad, yy + lh * 0.42], radius=12, fill=GOLD + (255,))
+                    d.text((x, yy), w, font=f, fill=(10, 10, 12, 255), anchor="lm")
+                else:
+                    d.text((x, yy), w, font=f, fill=WHITE + (int(255 * k),), anchor="lm", stroke_width=3, stroke_fill=(0, 0, 0, int(200 * k)))
+            x += ww + sp; idx += 1
+
+def draw_card(img, t, e, A):
+    sl = 40 * (1 - ease((t - e["a"]) / 0.35)); x0 = e.get("x", 540) - e.get("w", 900) / 2; y0 = e["y"] + sl; w = e.get("w", 900)
+    fb = F("Inter", e.get("fs", 36), "SemiBold"); lh = e.get("fs", 36) * 1.45
+    rows = e["lines"]; h = 110 + lh * len(rows) + (60 if e.get("src") else 20)
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov); col = c(e.get("col", "gold"))
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=26, fill=(13, 15, 20, int(245 * A)), outline=col + (int(200 * A),), width=3)
+    d.ellipse([x0 + 34, y0 + 40, x0 + 52, y0 + 58], fill=col + (int(255 * A),))
+    d.text((x0 + 68, y0 + 49), e["head"], font=MB(26, "ExtraBold"), fill=col + (int(255 * A),), anchor="lm")
+    d.line([x0 + 30, y0 + 86, x0 + w - 30, y0 + 86], fill=(50, 54, 64, int(255 * A)), width=2)
+    ht = e.get("ht", 1e9)
+    for i, segs in enumerate(rows):
+        x = x0 + 40; y = y0 + 110 + lh * i + lh / 2
+        for txt, hl in segs:
+            tw = d.textlength(txt, font=fb)
+            if hl and t >= ht:
+                k = ease((t - ht) / 0.3)
+                d.rounded_rectangle([x - 6, y - lh * 0.42, x - 6 + (tw + 12) * k, y + lh * 0.42], radius=8, fill=c(e.get("hcol", "gold")) + (int(255 * A),))
+                d.text((x, y), txt, font=fb, fill=(10, 10, 12, int(255 * A)) if k > 0.5 else WHITE + (int(255 * A),), anchor="lm")
+            else:
+                d.text((x, y), txt, font=fb, fill=(225, 228, 235, int(255 * A)), anchor="lm")
+            x += tw
+    if e.get("src"): d.text((x0 + 40, y0 + h - 34), e["src"], font=F("Inter", 22, "Medium"), fill=(120, 126, 138, int(255 * A)), anchor="lm")
+    img.alpha_composite(ov)
+
+def draw_ticket(img, t, e, A):
+    sl = 40 * (1 - ease((t - e["a"]) / 0.35)); cx = e.get("x", 540); y0 = e["y"] + sl; w = 760; x0 = cx - w / 2; h = 420
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov); al = int(255 * A)
+    d.rounded_rectangle([x0, y0, x0 + w, y0 + h], radius=28, fill=(16, 18, 24, int(250 * A)), outline=(60, 66, 80, al), width=3)
+    d.text((x0 + 40, y0 + 52), e.get("sym", "XAUUSD"), font=MB(40, "Black"), fill=WHITE + (al,), anchor="lm")
+    d.text((x0 + w - 40, y0 + 52), e.get("mode", "Market Execution"), font=F("Inter", 26, "Medium"), fill=(140, 146, 158, al), anchor="rm")
+    d.text((x0 + 40, y0 + 118), "Volume", font=F("Inter", 26, "Medium"), fill=(140, 146, 158, al), anchor="lm")
+    d.rounded_rectangle([x0 + 170, y0 + 92, x0 + 330, y0 + 144], radius=10, fill=(28, 31, 38, al))
+    d.text((x0 + 250, y0 + 118), e.get("vol", "0.10"), font=MB(30, "ExtraBold"), fill=WHITE + (al,), anchor="mm")
+    tc = e.get("tc", 1e9); bw = (w - 100) / 2
+    for side, k in (("SELL", 0), ("BUY", 1)):
+        bx = x0 + 40 + k * (bw + 20); by = y0 + 180; col = RED if side == "SELL" else GREEN
+        s_ = 1.0
+        if side == "BUY" and tc <= t < tc + 0.3: s_ = 0.93 + 0.07 * ease((t - tc) / 0.3)
+        bw2, bh2 = bw * s_, 200 * s_; ox, oy = bx + (bw - bw2) / 2, by + (200 - bh2) / 2
+        fill = col + (al,) if side == "BUY" and t >= tc else (28, 31, 38, al)
+        d.rounded_rectangle([ox, oy, ox + bw2, oy + bh2], radius=20, fill=fill, outline=col + (al,), width=4)
+        tcol = (10, 10, 12, al) if side == "BUY" and t >= tc else col + (al,)
+        d.text((ox + bw2 / 2, oy + 50), side, font=MB(34, "Black"), fill=tcol, anchor="mm")
+        d.text((ox + bw2 / 2, oy + 130), e["bid"] if side == "SELL" else e["ask"], font=MB(64, "Black"), fill=tcol, anchor="mm")
+    if t >= tc + 0.15:
+        k = ease((t - tc - 0.15) / 0.3)
+        d.text((cx, y0 + h + 50), e.get("sent", "ORDER SENT"), font=MB(30, "ExtraBold"), fill=GOLD + (int(al * k),), anchor="mm")
+    g = ov.filter(ImageFilter.GaussianBlur(12)); img.alpha_composite(g); img.alpha_composite(ov)
+
+def draw_dot(img, t, e, A):
+    k = ease((t - e["a"]) / e.get("dur", 0.8))
+    x = e["x1"] + (e["x2"] - e["x1"]) * k; y = e["y1"] + (e["y2"] - e["y1"]) * k; col = c(e.get("col", "gold"))
+    ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
+    dashed(d, e["x1"], e["y1"], x, y, col + (int(150 * A),), w=4)
+    r = e.get("r", 16); d.ellipse([x - r, y - r, x + r, y + r], fill=col + (int(255 * A),))
+    g = ov.filter(ImageFilter.GaussianBlur(10)); img.alpha_composite(g); img.alpha_composite(ov)
+
+def draw_count(img, t, e, A):
+    k = ease((t - e["a"]) / e.get("dur", 0.8)); v = e["v0"] + (e["v1"] - e["v0"]) * k
+    txt = e.get("fmt", "{:.0f}%").format(v)
+    tl = text_tile([(e.get("pre", ""), "white"), (txt, e.get("col", "red"))] if e.get("pre") else [(txt, e.get("col", "red"))], e.get("size", 160))
+    g = tl.filter(ImageFilter.GaussianBlur(16)); g.alpha_composite(tl); paste(img, g, e.get("x", 540), e["y"], 0.85 + 0.15 * back((t - e["a"]) / 0.35), A)
+
+def draw_xmark(img, t, e, A):
+    d = ImageDraw.Draw(img); r = e.get("r", 70) * ease((t - e["a"]) / 0.25); x, y = e["x"], e["y"]; col = c(e.get("col", "red")) + (int(255 * A),)
+    d.line([x - r, y - r, x + r, y + r], fill=col, width=14); d.line([x - r, y + r, x + r, y - r], fill=col, width=14)
 
 # ---- 3D helpers ----
 import numpy as _np
