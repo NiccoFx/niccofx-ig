@@ -68,7 +68,7 @@ EL += [dict(k="doc", y=620, w=940, fs=46, head="FINRA Regulatory Notice 08-66", 
                    [("... the dealer has a ", False), ("conflict of interest", True)], [("in the transaction.", False)]],
             src="FINRA Regulatory Notice 08-66 · finra.org", a=40.1, b=46.2)]
 # 46.2-51.7 passed on (road) + last look
-EL += [dict(k="mt5", x=540, y=1250, scale=0.55, bid=BID, ask=ASK, a=46.25, b=49.0),
+EL += [dict(k="mt5", x=540, y=1350, y2=880, scale=0.6, s2=0.22, bid=BID, ask=ASK, a=46.25, b=49.0),
        dict(k="doc", y=600, w=940, fs=42, head="FX Global Code · Principle 17", ht=49.6,
             lines=[[("Last look is a practice ... whereby a", False)], [("Market Participant receiving a trade", False)], [("request has a final opportunity to", False)], [("accept or reject", True), (" the request", False)], [("against its quoted price.", False)]],
             src="FX Global Code, Principle 17 · globalfxc.org", a=49.0, b=51.72)]

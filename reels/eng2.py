@@ -232,6 +232,10 @@ def spaced(d, x, y, text, f, fill, sp, anchor="mm"):
 def draw_screen(img, t):
     d = ImageDraw.Draw(img)
     # translucent screen primitives go on an overlay first (boxes under candles)
+    for e in S.EL:
+        if e["k"] == "bgimg":
+            A = win(t, e["a"], e.get("b", 1e9))
+            if A > 0: draw_bgimg(img, t, e, A)
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); od = ImageDraw.Draw(ov); used = False
     for e in sorted([e for e in S.EL if e["k"] in ("sbox", "sline", "sring")], key=lambda e: 0 if e["k"] == "sbox" else 1):
         A = win(t, e["a"], e.get("b", 1e9))
@@ -259,7 +263,6 @@ def draw_screen(img, t):
         if k == "clip": draw_clip(img, t, e, A)
         elif k == "caps": draw_caps(img, t, e)
         elif k == "caps2": draw_caps2(img, t, e)
-        elif k == "bgimg": draw_bgimg(img, t, e, A)
         elif k == "mt5": draw_mt5(img, t, e, A)
         elif k == "doc": draw_doc(img, t, e, A)
         elif k == "srv": draw_srv(img, t, e, A)
@@ -490,8 +493,10 @@ def _shadow(img, box, r=18, blur=30, alpha=200):
     img.alpha_composite(sh.filter(ImageFilter.GaussianBlur(blur)))
 
 def draw_mt5(img, t, e, A):
-    s = e.get("scale", 1.0); fl = 6 * math.sin(t * 1.3)
-    w, h = 720 * s, 560 * s; cx, cy = e.get("x", 540), e.get("y", 900) + fl + 30 * (1 - ease((t - e["a"]) / 0.4))
+    s = e.get("scale", 1.0); fl = 6 * math.sin(t * 1.3); yb = e.get("y", 900)
+    if "y2" in e:
+        kk = inout((t - e["a"]) / max(0.1, e.get("b", e["a"] + 3) - e["a"])); yb = yb + (e["y2"] - yb) * kk; s = s + (e.get("s2", s) - s) * kk
+    w, h = 720 * s, 560 * s; cx, cy = e.get("x", 540), yb + fl + 30 * (1 - ease((t - e["a"]) / 0.4))
     x0, y0 = cx - w / 2, cy - h / 2; al = int(255 * A)
     _shadow(img, [x0, y0 + 20, x0 + w, y0 + h + 20], alpha=int(180 * A))
     ov = Image.new("RGBA", (W, H), (0, 0, 0, 0)); d = ImageDraw.Draw(ov)
