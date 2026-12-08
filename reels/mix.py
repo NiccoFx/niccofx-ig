@@ -9,9 +9,10 @@ def trim(x, th=0.003):
 MU = getattr(S, 'MUSIC', K + 'music.mp3')
 m = np.zeros(N, np.float32) if MU is None else load(MU); m = m if MU is None else np.tile(m, int(np.ceil(N / len(m))))[:N]
 f = int(1.5 * SR); m[-f:] *= np.linspace(1, 0, f); m[:int(0.3 * SR)] *= np.linspace(0, 1, int(0.3 * SR))
-G = {'pop': 0.8, 'whoosh': 0.5, 'impact': 0.8, 'ding': 0.7, 'money': 0.6, 'tick': 0.9, 'drop': 0.9}
+G = {'click': 0.9, 'pop': 0.8, 'whoosh': 0.5, 'impact': 0.8, 'ding': 0.7, 'money': 0.6, 'tick': 0.9, 'drop': 0.9}
 G = {k: v for k, v in G.items() if os.path.exists(K + k + '.mp3')}
-X = {k: trim(load(K + k + '.mp3')) for k in G}; X = {k: v / max(1e-6, np.abs(v).max()) for k, v in X.items()}
+X = {k: trim(load(K + k + '.mp3')) for k in G}
+if 'click' in X: X['click'] = X['click'][:int(0.25 * SR)]; X = {k: v / max(1e-6, np.abs(v).max()) for k, v in X.items()}
 s = np.zeros(N, np.float32)
 for kind, t in S.SFX:
     if kind not in X: continue
