@@ -19,8 +19,8 @@ EL += [dict(k="step", n="01", sub="WHERE EVERYONE PUTS THEIR STOP", col="red", a
 EL += [dict(k="ring", i=20, p=4136.5, col="gold", r=20, a=7.8, b=9.75),
        dict(k="ring", i=31, p=4132.5, col="gold", r=20, a=8.1, b=9.75),
        dict(k="hl", p=LOW, i1=18, i2=65, col="gold", alpha=0.9, a=8.0, b=17.0),
-       dict(k="wtag", text="OBVIOUS LOW", style="solid", col="gold", size=22, i=25, p=LOW, dy=-34, a=8.2, b=17.0),
-       dict(k="hl", p=4128, i1=18, i2=65, col="red", alpha=0.8, a=8.6, b=17.0),
+       dict(k="wtag", text="OBVIOUS LOW", style="solid", col="gold", size=22, i=26, p=LOW, dy=-44, a=8.2, b=17.0),
+       dict(k="hl", p=4128, i1=18, i2=65, col="red", alpha=0.8, a=8.6, b=BE),
        dict(k="wtag", text="EVERYONE'S STOP", style="outline", col="red", size=22, i=25, p=4128, dy=30, a=8.7, b=9.75),
        dict(k="stag", text="RIGHT BELOW THE OBVIOUS LOW", style="solid", col="red", size=34, x=540, y=1560, a=7.8, b=9.75)]
 EL += [dict(k="step", n="02", sub="BIG PLAYERS KNOW IT", col="blue", a=9.8, b=10.7)]
@@ -36,8 +36,8 @@ EL += [dict(k="zone", p1=4112, p2=4140, i1=18, i2=65, col="green", fill=0.12, a=
        dict(k="stag", text="WIDER STOP = SMALLER LOT", style="solid", col="gold", size=38, x=540, y=1560, a=19.95, b=BE)]
 EL += [dict(k="cta", top="TRADING A TO Z", big="BOOK", line='COMMENT "TRADING"', a=21.84, b=24.95, dur=2.9, pct=100),
        dict(k="end", a=25.0, b=DUR + 1, tf=26.0)]
-CAM = [(0, 33, 4152, 15, 8.5, 0),
-       (1.6, 33, 4152, 15.3, 8.7, 1.6),
+CAM = [(0, 22, 4150, 18, 9.5, 0),
+       (1.6, 23, 4150, 18.4, 9.7, 1.6),
        (4.8, 28, 4145, 20, 11, 1.0),
        (9.8, 42, 4142, 20, 10, 1.0),
        (15.88, 42, 4138, 17, 10, 1.0)]
