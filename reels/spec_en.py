@@ -18,7 +18,7 @@ EL += [dict(k="title", sub="ONE CANDLE SAYS", parts=[("BUYERS ", "green"), ("ARE
        dict(k="stag", text="REAL CHART · GOLD 1H · NOV 3, 2026", style="outline", col="white", size=24, x=540, y=1560, a=1.6, b=5.96)]
 EL += [dict(k="step", n="01", sub="MARK A KEY LEVEL", col="gold", a=6.0, b=6.9)]
 EL += [dict(k="hl", p=LV, i1=18, i2=89, col="gold", alpha=0.95, a=7.36, b=BE),
-       dict(k="wtag", text="KEY LEVEL", style="solid", col="gold", size=22, i=30, p=LV, dy=-30, a=7.4, b=BE),
+       dict(k="wtag", text="KEY LEVEL", style="solid", col="gold", size=22, i=30, p=LV, dy=-30, a=7.4, b=15.4),
        dict(k="ring", i=21, p=LV, col="gold", r=22, a=8.5, b=9.7),
        dict(k="wtag", text="BOUNCED HERE", style="outline", col="gold", size=22, i=21, p=LV, dy=50, a=8.55, b=9.7)]
 EL += [dict(k="step", n="02", sub="WAIT FOR THE ENGULFING", col="green", a=9.72, b=10.6)]
