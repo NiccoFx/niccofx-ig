@@ -140,8 +140,8 @@ def pop(t, a): return 0.55 + 0.45 * back((t - a) / 0.32)
 def draw_world(t, v):
     lay = Image.new("RGBA", (W, H), (0, 0, 0, 0)); dl = ImageDraw.Draw(lay)
     base = Image.new("RGBA", (W, H), (0, 0, 0, 0)); db = ImageDraw.Draw(base)
-    els = [e for e in S.EL if e["k"] in ("c", "hl", "zone", "ring", "warrow", "pos") and win(t, e["a"], e.get("b", 1e9)) > 0]
-    els.sort(key=lambda e: {"zone": 0, "pos": 0, "hl": 1, "warrow": 2, "c": 3, "ring": 4}[e["k"]])
+    els = [e for e in S.EL if e["k"] in ("c", "hl", "zone", "ring", "warrow", "pos", "tline") and win(t, e["a"], e.get("b", 1e9)) > 0]
+    els.sort(key=lambda e: {"zone": 0, "pos": 0, "hl": 1, "tline": 1, "warrow": 2, "c": 3, "ring": 4}[e["k"]])
     for e in els:
         A = win(t, e["a"], e.get("b", 1e9)); al = int(255 * A * e.get("op", 1)); k = e["k"]
         d = db if k in ("zone", "pos") else dl
@@ -172,6 +172,11 @@ def draw_world(t, v):
             x, y = v.X(e["i"]), v.Y(e["p"]); col = c(e.get("col", "gold")); r = e.get("r", 30) * (0.5 + 0.5 * back((t - e["a"]) / 0.35))
             d.ellipse([x - r * 2.1, y - r * 2.1, x + r * 2.1, y + r * 2.1], outline=col + (int(al * 0.18),), width=2)
             d.ellipse([x - r, y - r, x + r, y + r], outline=col + (al,), width=5)
+        elif k == "tline":
+            g = ease((t - e["a"]) / 0.6); x1, y1 = v.X(e["i1"]), v.Y(e["p1"]); x2, y2 = v.X(e["i2"]), v.Y(e["p2"])
+            xe, ye = x1 + (x2 - x1) * g, y1 + (y2 - y1) * g; col = c(e.get("col", "gold")) + (int(al * e.get("alpha", 1)),)
+            if e.get("dash"): dashed(d, x1, y1, xe, ye, col, w=e.get("w", 4))
+            else: d.line([x1, y1, xe, ye], fill=col, width=e.get("w", 5))
         elif k == "warrow":
             g = ease((t - e["a"]) / 0.6); x1, y1 = v.X(e["i1"]), v.Y(e["p1"]); x2, y2 = v.X(e["i2"]), v.Y(e["p2"])
             xe, ye = x1 + (x2 - x1) * g, y1 + (y2 - y1) * g; col = c(e.get("col", "green")) + (al,)
@@ -257,7 +262,7 @@ def draw_screen(img, t):
     if used: img.alpha_composite(ov)
     for e in S.EL:
         k = e["k"]
-        if k in ("c", "hl", "zone", "ring", "warrow", "pos", "wtag", "sbox", "sline", "sring"): continue
+        if k in ("c", "hl", "zone", "ring", "warrow", "pos", "tline", "wtag", "sbox", "sline", "sring"): continue
         A = win(t, e["a"], e.get("b", 1e9))
         if A <= 0: continue
         if k == "clip": draw_clip(img, t, e, A)
